@@ -693,19 +693,35 @@ export function ChapterView({
           </a>
         </div>
 
-        <div className="flex flex-wrap gap-x-4 sm:gap-x-5 gap-y-2 content-start">
-          {CONTACT_INFO.links.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]/88 hover:text-[var(--accent)] transition-colors no-underline"
-            >
-              <span>{link.label}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--dim)]" aria-hidden="true" />
-            </a>
-          ))}
+        <div className="flex flex-col gap-2 content-start">
+          <div className="flex flex-wrap gap-x-4 sm:gap-x-5 gap-y-1.5">
+            {CONTACT_INFO.primaryLinks.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]/88 hover:text-[var(--accent)] transition-colors no-underline"
+              >
+                <span>{link.label}</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[var(--dim)]" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-4 sm:gap-x-5 gap-y-1.5">
+            {CONTACT_INFO.socialLinks.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]/88 hover:text-[var(--accent)] transition-colors no-underline"
+              >
+                <span>{link.label}</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[var(--dim)]" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
         </div>
       </div>
     </div>

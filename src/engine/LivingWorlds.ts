@@ -1736,9 +1736,9 @@ export function createLivingWorlds(
   const worlds = [
     buildWorld01NebulaBloom(shared, isMobile),
     buildWorld02OriginTerrain(shared, isMobile),
-    buildWorld03FibrousRidge(shared, isMobile),
     buildWorld04ChromaticEcho(shared, isMobile),
     buildWorld02SilkWave(shared, isMobile),
+    buildWorld03FibrousRidge(shared, isMobile),
     buildWorld06LiquidMercury(shared, isMobile),
   ];
 
@@ -2030,25 +2030,25 @@ export function createLivingWorlds(
           0.0
         );
       } else if (i === 2) {
-        // Fragments — Fibrous Glacial Ridge
-        w.root.rotation.set(
-          0.26 + Math.sin(time * 0.28) * 0.08 + pointerNdc.y * 0.18,
-          -0.16 + Math.sin(time * 0.22) * 0.16 + pointerNdc.x * 0.28,
-          0.05
-        );
-      } else if (i === 3) {
         // Lab — Chromatic Echo Matrix
         w.root.rotation.set(
           0.12 + pointerNdc.y * 0.24,
           -0.22 + time * 0.16 + pointerNdc.x * 0.42,
           0.06
         );
-      } else if (i === 4) {
+      } else if (i === 3) {
         // Ventures — Stippled Silk-Wave
         w.root.rotation.set(
           0.38 + pointerNdc.y * 0.16,
           -0.32 + time * 0.05 + pointerNdc.x * 0.24,
           -0.22
+        );
+      } else if (i === 4) {
+        // Fragments — Fibrous Glacial Ridge
+        w.root.rotation.set(
+          0.26 + Math.sin(time * 0.28) * 0.08 + pointerNdc.y * 0.18,
+          -0.16 + Math.sin(time * 0.22) * 0.16 + pointerNdc.x * 0.28,
+          0.05
         );
       } else {
         // Liquid Mercury Fold: hypnotic zero-gravity floating chrome inertia

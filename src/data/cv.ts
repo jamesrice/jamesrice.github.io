@@ -68,16 +68,8 @@ export const CHAPTERS: ReadonlyArray<ChapterMeta> = [
       'linear-gradient(180deg, #020304 0%, #040608 32%, #0c222b 42%, #06141a 72%, #010305 100%)',
   },
   {
-    id: 'fragments',
-    indexLabel: '03',
-    navLabel: 'Fragments',
-    relicName: 'Fibrous Glacial Ridge',
-    fallbackGradient:
-      'radial-gradient(ellipse 60% 60% at 68% 48%, #103144 0%, #12192e 48%, #070610 100%)',
-  },
-  {
     id: 'lab',
-    indexLabel: '04',
+    indexLabel: '03',
     navLabel: 'Lab',
     relicName: 'Chromatic Echo Matrix',
     fallbackGradient:
@@ -85,11 +77,19 @@ export const CHAPTERS: ReadonlyArray<ChapterMeta> = [
   },
   {
     id: 'ventures',
-    indexLabel: '05',
+    indexLabel: '04',
     navLabel: 'Ventures',
     relicName: 'Stippled Silk-Wave',
     fallbackGradient:
       'radial-gradient(ellipse 60% 60% at 68% 48%, #3a103a 0%, #12163b 48%, #050611 100%)',
+  },
+  {
+    id: 'fragments',
+    indexLabel: '05',
+    navLabel: 'Fragments',
+    relicName: 'Fibrous Glacial Ridge',
+    fallbackGradient:
+      'radial-gradient(ellipse 60% 60% at 68% 48%, #103144 0%, #12192e 48%, #070610 100%)',
   },
   {
     id: 'connect',
@@ -552,11 +552,13 @@ export const CONTACT_INFO = {
   phoneHref: 'tel:+15037346474',
   addressLine1: '350 SE Mill St. #8',
   addressLine2: 'Portland, Oregon 97214',
-  links: [
-    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/jamesrice/' },
-    { label: 'GitHub', href: 'https://www.github.com/jamesrice' },
-    { label: 'TikTok', href: 'https://www.tiktok.com/@jamesricepdx' },
+  primaryLinks: [
     { label: 'Fiction Tribe', href: 'https://fictiontribe.com' },
     { label: 'Velocity', href: 'https://velocity.fictiontribe.com' },
+  ],
+  socialLinks: [
+    { label: 'GitHub', href: 'https://www.github.com/jamesrice' },
+    { label: 'TikTok', href: 'https://www.tiktok.com/@jamesricepdx' },
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/jamesrice/' },
   ],
 };

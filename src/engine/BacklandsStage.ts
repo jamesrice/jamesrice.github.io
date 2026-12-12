@@ -80,22 +80,7 @@ const SPACE_PRESETS: ReadonlyArray<SpaceVisualPreset> = [
     cam: { x: -2.05, y: 0.04, z: 8.25, lookX: -1.72, lookY: -0.04 },
   },
   {
-    // 03 Fragments — Fibrous Glacial Ridge: arctic charcoal-plum -> alpine slate -> glacial cyan & magenta counter-glow
-    gradDeep: new THREE.Color('#070610'),
-    gradMid: new THREE.Color('#12192e'),
-    gradAura: new THREE.Color('#103144'),
-    gradRim: new THREE.Color('#330e2c'),
-    cursorGlow: new THREE.Color('#78dcff'),
-    key: new THREE.Color('#eef7ff'),
-    rim: new THREE.Color('#ff2288'),
-    bio: new THREE.Color('#78dcff'),
-    bloom: 0.34,
-    aberration: 0.008,
-    grain: 0.022,
-    cam: { x: -2.25, y: 0.22, z: 9.4, lookX: -1.85, lookY: -0.02 },
-  },
-  {
-    // 04 Lab — Chromatic Echo Matrix: carbon obsidian -> smoked teal-slate -> smoldering laser crimson & cyan rim
+    // 03 Lab — Chromatic Echo Matrix: carbon obsidian -> smoked teal-slate -> smoldering laser crimson & cyan rim
     gradDeep: new THREE.Color('#060408'),
     gradMid: new THREE.Color('#0a1820'),
     gradAura: new THREE.Color('#380812'),
@@ -110,7 +95,7 @@ const SPACE_PRESETS: ReadonlyArray<SpaceVisualPreset> = [
     cam: { x: -2.45, y: 0.14, z: 8.7, lookX: -2.02, lookY: -0.02 },
   },
   {
-    // 05 Ventures — Stippled Silk-Wave: midnight abyss -> twilight sapphire -> ultraviolet magenta & burnt copper glow
+    // 04 Ventures — Stippled Silk-Wave: midnight abyss -> twilight sapphire -> ultraviolet magenta & burnt copper glow
     gradDeep: new THREE.Color('#050611'),
     gradMid: new THREE.Color('#12163b'),
     gradAura: new THREE.Color('#3a103a'),
@@ -123,6 +108,21 @@ const SPACE_PRESETS: ReadonlyArray<SpaceVisualPreset> = [
     aberration: 0.011,
     grain: 0.024,
     cam: { x: -2.2, y: 0.28, z: 8.5, lookX: -1.78, lookY: 0.02 },
+  },
+  {
+    // 05 Fragments — Fibrous Glacial Ridge: arctic charcoal-plum -> alpine slate -> glacial cyan & magenta counter-glow
+    gradDeep: new THREE.Color('#070610'),
+    gradMid: new THREE.Color('#12192e'),
+    gradAura: new THREE.Color('#103144'),
+    gradRim: new THREE.Color('#330e2c'),
+    cursorGlow: new THREE.Color('#78dcff'),
+    key: new THREE.Color('#eef7ff'),
+    rim: new THREE.Color('#ff2288'),
+    bio: new THREE.Color('#78dcff'),
+    bloom: 0.34,
+    aberration: 0.008,
+    grain: 0.022,
+    cam: { x: -2.25, y: 0.22, z: 9.4, lookX: -1.85, lookY: -0.02 },
   },
   {
     // 06 Connect — Liquid Mercury Fold: deep obsidian slate -> arctic steel blue -> ice-cyan & molten rose-copper aura
