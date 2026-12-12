@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #050806;
+  --surface: #0b100d;
+  --glass: rgba(8, 12, 10, 0.68);
+  --glass-border: rgba(170, 247, 20, 0.22);
+  --hairline: rgba(238, 242, 236, 0.14);
+  --ink: #f1f5f0;
+  --muted: #b6c4b8;
+  --dim: #9bb0a0;
+  --accent: #aaf714;
+  --accent-ink: #060b04;
+  --accent-soft: rgba(170, 247, 20, 0.16);
+  --gold: #d8b56c;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono-nums {
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Feather-light directional readability veil: lets the procedural WebGPU stage gradient breathe full-frame */
+.bk-readability-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      96deg,
+      rgba(5, 8, 6, 0.62) 0%,
+      rgba(5, 8, 6, 0.36) 32%,
+      rgba(5, 8, 6, 0.04) 58%,
+      rgba(5, 8, 6, 0.0) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(5, 8, 6, 0.34) 0%,
+      rgba(5, 8, 6, 0.0) 20%,
+      rgba(5, 8, 6, 0.0) 70%,
+      rgba(5, 8, 6, 0.52) 100%
+    );
+  transition: opacity 0.55s var(--ease-out-expo);
+}
+
+.bk-glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+}
+
+.bk-glass-quiet {
+  background: rgba(8, 12, 10, 0.72);
+  border: 1px solid var(--hairline);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
+}
+
+@keyframes bkChapterEnter {
+  0% {
+    opacity: 0.85;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bk-chapter-enter {
+  animation: bkChapterEnter 0.36s var(--ease-out-expo) both;
+}
+
+::selection {
+  background: rgba(170, 247, 20, 0.26);
+  color: var(--ink);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+a {
+  text-underline-offset: 4px;
+}
+
+.bk-scroll-pane {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(241, 245, 240, 0.24) transparent;
+}
+
+.bk-scroll-pane::-webkit-scrollbar {
+  width: 5px;
+}
+
+.bk-scroll-pane::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bk-scroll-pane::-webkit-scrollbar-thumb {
+  background: rgba(241, 245, 240, 0.24);
+  border-radius: 999px;
+}
+
+@media (max-width: 900px) {
+  .bk-readability-veil {
+    background: linear-gradient(
+      180deg,
+      rgba(5, 8, 6, 0.74) 0%,
+      rgba(5, 8, 6, 0.22) 13%,
+      rgba(5, 8, 6, 0.24) 24%,
+      rgba(5, 8, 6, 0.92) 38%,
+      rgba(5, 8, 6, 0.98) 100%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-chapter-enter {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

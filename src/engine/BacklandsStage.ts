@@ -1,0 +1,785 @@
+import * as THREE from 'three/webgpu';
+import {
+  Fn,
+  clamp,
+  dot,
+  exp,
+  float,
+  mix,
+  sin,
+  smoothstep,
+  uniform,
+  uv,
+  vec2,
+  vec4,
+} from 'three/tsl';
+import { createLivingWorlds, type LivingWorldsHandle } from './LivingWorlds';
+import { createBacklandsPostPipeline, type PostPipelineHandle } from './tslCore';
+
+export interface StageTelemetry {
+  backend: 'webgpu' | 'webgl2' | 'fallback';
+  fps: number;
+  splatCount: number;
+  customSplatName: string | null;
+}
+
+export interface BacklandsStageController {
+  setChapter: (index: number) => void;
+  setInspectMode: (inspect: boolean) => void;
+  triggerPulse: () => void;
+  loadSplatFile: (file: File) => Promise<number>;
+  loadImageFile: (file: File) => Promise<number>;
+  resetSplat: () => void;
+  dispose: () => void;
+}
+
+interface SpaceVisualPreset {
+  gradDeep: THREE.Color;
+  gradMid: THREE.Color;
+  gradAura: THREE.Color;
+  gradRim: THREE.Color;
+  cursorGlow: THREE.Color;
+  key: THREE.Color;
+  rim: THREE.Color;
+  bio: THREE.Color;
+  bloom: number;
+  aberration: number;
+  grain: number;
+  cam: { x: number; y: number; z: number; lookX: number; lookY: number };
+}
+
+const SPACE_PRESETS: ReadonlyArray<SpaceVisualPreset> = [
+  {
+    // 01 Identity — Luminous Nebula Bloom: smoked obsidian -> deep cosmic indigo -> warm amber & cerulean gallery aura
+    gradDeep: new THREE.Color('#050509'),
+    gradMid: new THREE.Color('#0f1a2e'),
+    gradAura: new THREE.Color('#341c0d'),
+    gradRim: new THREE.Color('#0d314d'),
+    cursorGlow: new THREE.Color('#66b8ff'),
+    key: new THREE.Color('#fff2dc'),
+    rim: new THREE.Color('#5ec8ff'),
+    bio: new THREE.Color('#ff9d3b'),
+    bloom: 0.42,
+    aberration: 0.009,
+    grain: 0.022,
+    cam: { x: -1.78, y: 0.1, z: 7.9, lookX: -1.36, lookY: -0.04 },
+  },
+  {
+    // 02 Origin — Abyssal Jellyfish: pitch-black above water -> deep luminous abyssal aqua-indigo below
+    gradDeep: new THREE.Color('#010305'),
+    gradMid: new THREE.Color('#06151c'),
+    gradAura: new THREE.Color('#0d2b36'),
+    gradRim: new THREE.Color('#0a1f2c'),
+    cursorGlow: new THREE.Color('#86e2f2'),
+    key: new THREE.Color('#f4fbff'),
+    rim: new THREE.Color('#84e8fa'),
+    bio: new THREE.Color('#cceeff'),
+    bloom: 0.3,
+    aberration: 0.007,
+    grain: 0.016,
+    cam: { x: -2.05, y: 0.04, z: 8.25, lookX: -1.72, lookY: -0.04 },
+  },
+  {
+    // 03 Fragments — Fibrous Glacial Ridge: arctic charcoal-plum -> alpine slate -> glacial cyan & magenta counter-glow
+    gradDeep: new THREE.Color('#070610'),
+    gradMid: new THREE.Color('#12192e'),
+    gradAura: new THREE.Color('#103144'),
+    gradRim: new THREE.Color('#330e2c'),
+    cursorGlow: new THREE.Color('#78dcff'),
+    key: new THREE.Color('#eef7ff'),
+    rim: new THREE.Color('#ff2288'),
+    bio: new THREE.Color('#78dcff'),
+    bloom: 0.34,
+    aberration: 0.008,
+    grain: 0.022,
+    cam: { x: -2.25, y: 0.22, z: 9.4, lookX: -1.85, lookY: -0.02 },
+  },
+  {
+    // 04 Lab — Chromatic Echo Matrix: carbon obsidian -> smoked teal-slate -> smoldering laser crimson & cyan rim
+    gradDeep: new THREE.Color('#060408'),
+    gradMid: new THREE.Color('#0a1820'),
+    gradAura: new THREE.Color('#380812'),
+    gradRim: new THREE.Color('#08303c'),
+    cursorGlow: new THREE.Color('#ff3448'),
+    key: new THREE.Color('#a4f4ff'),
+    rim: new THREE.Color('#ff182e'),
+    bio: new THREE.Color('#00e6ff'),
+    bloom: 0.44,
+    aberration: 0.015,
+    grain: 0.024,
+    cam: { x: -2.45, y: 0.14, z: 8.7, lookX: -2.02, lookY: -0.02 },
+  },
+  {
+    // 05 Ventures — Stippled Silk-Wave: midnight abyss -> twilight sapphire -> ultraviolet magenta & burnt copper glow
+    gradDeep: new THREE.Color('#050611'),
+    gradMid: new THREE.Color('#12163b'),
+    gradAura: new THREE.Color('#3a103a'),
+    gradRim: new THREE.Color('#361810'),
+    cursorGlow: new THREE.Color('#d858c8'),
+    key: new THREE.Color('#d8e6ff'),
+    rim: new THREE.Color('#e030a8'),
+    bio: new THREE.Color('#ff7a3c'),
+    bloom: 0.38,
+    aberration: 0.011,
+    grain: 0.024,
+    cam: { x: -2.2, y: 0.28, z: 8.5, lookX: -1.78, lookY: 0.02 },
+  },
+  {
+    // 06 Connect — Liquid Mercury Fold: deep obsidian slate -> arctic steel blue -> ice-cyan & molten rose-copper aura
+    gradDeep: new THREE.Color('#05070c'),
+    gradMid: new THREE.Color('#0e1c2b'),
+    gradAura: new THREE.Color('#143042'),
+    gradRim: new THREE.Color('#381e18'),
+    cursorGlow: new THREE.Color('#7ce8ff'),
+    key: new THREE.Color('#dff7ff'),
+    rim: new THREE.Color('#ff9a68'),
+    bio: new THREE.Color('#7ce8ff'),
+    bloom: 0.24,
+    aberration: 0.009,
+    grain: 0.016,
+    cam: { x: -2.18, y: 0.12, z: 8.1, lookX: -1.72, lookY: -0.02 },
+  },
+];
+
+/**
+ * Rich dark studio PMREM environment giving specular surfaces (like World 03's obsidian mirror pool)
+ * crisp architectural reflections.
+ */
+function buildStudioEnvironment(renderer: THREE.WebGPURenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#040706');
+
+  const panelGeo = new THREE.PlaneGeometry(1, 1);
+
+  const overhead = new THREE.Mesh(
+    panelGeo,
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#e6f4ff').multiplyScalar(2.4),
+      side: THREE.DoubleSide,
+    })
+  );
+  overhead.position.set(0.5, 6.5, 1.8);
+  overhead.rotation.x = Math.PI / 2;
+  overhead.scale.set(7.5, 2.0, 1);
+  envScene.add(overhead);
+
+  const magentaRim = new THREE.Mesh(
+    panelGeo,
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ff288a').multiplyScalar(1.9),
+      side: THREE.DoubleSide,
+    })
+  );
+  magentaRim.position.set(-6.5, 1.2, -2.5);
+  magentaRim.rotation.y = Math.PI / 2.2;
+  magentaRim.scale.set(2.4, 5.2, 1);
+  envScene.add(magentaRim);
+
+  const glacierSide = new THREE.Mesh(
+    panelGeo,
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#80dcff').multiplyScalar(2.0),
+      side: THREE.DoubleSide,
+    })
+  );
+  glacierSide.position.set(6.8, 1.8, 0.8);
+  glacierSide.rotation.y = -Math.PI / 2.2;
+  glacierSide.scale.set(2.4, 6.0, 1);
+  envScene.add(glacierSide);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  panelGeo.dispose();
+  pmrem.dispose();
+  return rt.texture;
+}
+
+/**
+ * Procedural TSL atmospheric studio gradient stage rendered inside the WebGPU HDR pipeline.
+ * Builds a 4-stop theatrical gallery light well PLUS a tcosta-Fragments-inspired volumetric
+ * inverse-square cursor torch light that smoothly illuminates the background gradient whenever
+ * the pointer moves off the 3DGS sculpture into open space (dimming gently when over the 3D object).
+ */
+function createDramaticGradientStage(camera: THREE.PerspectiveCamera, initialChapter: number) {
+  const initPreset = SPACE_PRESETS[initialChapter] ?? SPACE_PRESETS[0];
+
+  const uDeep = uniform(initPreset.gradDeep.clone());
+  const uMid = uniform(initPreset.gradMid.clone());
+  const uAura = uniform(initPreset.gradAura.clone());
+  const uRim = uniform(initPreset.gradRim.clone());
+  const uCursorGlowCol = uniform(initPreset.cursorGlow.clone());
+  const uStageCenter = uniform(new THREE.Vector2(0.68, 0.52));
+  const uCursorUv = uniform(new THREE.Vector2(0.32, 0.62));
+  const uCursorBgIntensity = uniform(0.0);
+  const uScreenAspect = uniform(camera.aspect);
+  const uWaterSplit = uniform(initialChapter === 1 ? 1.0 : 0.0);
+  const uWaterLineY = uniform(0.71);
+  const uTime = uniform(0);
+  const uPointer = uniform(new THREE.Vector2(0, 0));
+  const uBoost = uniform(1.0);
+
+  const mat = new THREE.MeshBasicNodeMaterial({
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+  });
+
+  mat.colorNode = Fn(() => {
+    const p = uv();
+    // Subtle breathing theatrical light-well shift + gentle pointer parallax
+    const drift = vec2(
+      sin(uTime.mul(0.28)).mul(0.025).add(uPointer.x.mul(0.045)),
+      sin(uTime.mul(0.21).add(1.4)).mul(0.02).add(uPointer.y.mul(0.035))
+    );
+
+    // 1. Diagonal velvety architectural sweep from deep obsidian lower-left toward luminous upper-right
+    const diag = clamp(dot(p, vec2(0.68, 0.56)).sub(0.14), float(0.0), float(1.0));
+    const baseGrad = mix(uDeep, uMid, smoothstep(float(0.05), float(0.95), diag));
+
+    // 2. Primary dramatic gallery spotlight aura directly behind the living 3DGS sculpture
+    const center = uStageCenter.add(drift);
+    const dAura = p.sub(center).mul(vec2(1.0, 1.15));
+    const auraFalloff = exp(dot(dAura, dAura).mul(-4.4));
+
+    // 3. Secondary opposing counter-rim atmospheric bloom along far horizon/corner
+    const rimPos = vec2(float(0.92).sub(drift.x.mul(0.6)), float(0.18).add(drift.y.mul(0.5)));
+    const dRim = p.sub(rimPos).mul(vec2(0.85, 1.35));
+    const rimFalloff = exp(dot(dRim, dRim).mul(-3.8));
+
+    // 4. Subtle cool-horizon crown lift across the upper stage edge
+    const crown = smoothstep(float(0.45), float(1.0), p.y).mul(0.16);
+
+    // 5. tcosta-Fragments-inspired volumetric cursor light (physical light reveal + inverse-square scatter!)
+    // Aspect-corrected radial distance from cursor in stage UV space
+    const dCursor = p.sub(uCursorUv).mul(vec2(uScreenAspect, float(1.0)));
+    const dist2 = dot(dCursor, dCursor);
+    // Physical inverse-square luminous scatter + incandescent filament core + wide velvety volumetric penumbra
+    const invSqScatter = float(1.0).div(float(1.0).add(dist2.mul(9.5)));
+    const tightCore = exp(dist2.mul(-20.0));
+    const wideAtmosphere = exp(dist2.mul(-2.4));
+
+    // Real light illuminates the underlying dark tonal field (multiplicative diffuse lift) + casts a
+    // rich, velvety tcosta-style chromatic volumetric glow halo whenever the cursor moves off the 3DGS object
+    // (calibrated to keep foreground typography contrast razor-sharp while feeling unmistakably luminous)
+    const litBase = baseGrad.mul(float(1.0).add(wideAtmosphere.mul(1.35).mul(uCursorBgIntensity)));
+    const cursorGlow = uCursorGlowCol
+      .mul(invSqScatter.mul(0.28).add(wideAtmosphere.mul(0.2)))
+      .add(mix(uCursorGlowCol, vec4(1.0, 0.96, 0.9, 1.0).rgb, float(0.26)).mul(tightCore.mul(0.26)))
+      .mul(uCursorBgIntensity);
+
+    const col = litBase
+      .add(uAura.mul(auraFalloff.mul(1.18)))
+      .add(uRim.mul(rimFalloff.mul(0.92)))
+      .add(uMid.mul(crown))
+      .add(cursorGlow)
+      .mul(uBoost);
+
+    // Subtle deep floor anchor keeps bottom dock & lower-left typography rich and grounded
+    const floorAnchor = smoothstep(float(0.0), float(0.18), p.y);
+    const stageCol = mix(uDeep.mul(0.85), col, mix(float(0.65), float(1.0), floorAnchor));
+
+    // Origin split-horizon underwater backdrop: pitch-black stillness above the undulating full-width
+    // waterline meniscus, transitioning sharply into deep luminous oceanic teal-obsidian water below!
+    const waveY = uWaterLineY
+      .add(sin(p.x.mul(7.5).add(uTime.mul(1.05))).mul(0.0085))
+      .add(sin(p.x.mul(16.0).sub(uTime.mul(1.55))).mul(0.0038));
+    const aboveWater = smoothstep(waveY.sub(0.012), waveY.add(0.012), p.y);
+    const meniscusLine = exp(p.y.sub(waveY).mul(p.y.sub(waveY)).mul(-4200.0));
+    const belowWaterTint = stageCol.add(
+      vec4(0.14, 0.38, 0.42, 1.0).rgb.mul(exp(p.y.sub(waveY).mul(p.y.sub(waveY)).mul(-95.0)).mul(0.45))
+    );
+    const skyBlack = vec4(0.003, 0.004, 0.006, 1.0).rgb.add(cursorGlow.mul(0.32));
+    const splitCol = mix(belowWaterTint, skyBlack, aboveWater).add(
+      vec4(0.68, 0.94, 0.98, 1.0).rgb.mul(meniscusLine.mul(0.42))
+    );
+
+    const finalCol = mix(stageCol, splitCol, uWaterSplit);
+
+    return vec4(finalCol, 1.0);
+  })();
+
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const mesh = new THREE.Mesh(geo, mat);
+  const depthZ = 42;
+  mesh.position.set(0, 0, -depthZ);
+  mesh.renderOrder = -1000;
+  mesh.frustumCulled = false;
+  camera.add(mesh);
+
+  const fitToCamera = () => {
+    const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+    const h = 2 * depthZ * Math.tan(vFovRad * 0.5);
+    const w = h * camera.aspect;
+    mesh.scale.set(w * 1.03, h * 1.03, 1);
+    uScreenAspect.value = camera.aspect;
+  };
+  fitToCamera();
+
+  const targetCenter = new THREE.Vector2(0.68, 0.52);
+  const targetCursorUv = new THREE.Vector2(0.32, 0.62);
+
+  const update = (
+    dt: number,
+    elapsed: number,
+    preset: SpaceVisualPreset,
+    chapterIndex: number,
+    pointerSmooth: THREE.Vector2,
+    pointerActive: boolean,
+    isMobile: boolean,
+    inspectMode: boolean
+  ) => {
+    const ease = 1 - Math.exp(-dt * 3.0);
+    uDeep.value.lerp(preset.gradDeep, ease);
+    uMid.value.lerp(preset.gradMid, ease);
+    uAura.value.lerp(preset.gradAura, ease);
+    uRim.value.lerp(preset.gradRim, ease);
+    uCursorGlowCol.value.lerp(preset.cursorGlow, ease);
+
+    const targetWaterSplit = chapterIndex === 1 ? 1.0 : 0.0;
+    uWaterSplit.value += (targetWaterSplit - uWaterSplit.value) * ease;
+    const targetWaterLineY = isMobile && !inspectMode ? 0.87 : inspectMode ? 0.74 : 0.785;
+    uWaterLineY.value += (targetWaterLineY - uWaterLineY.value) * ease;
+
+    targetCenter.set(
+      inspectMode ? 0.5 : isMobile ? 0.5 : 0.69,
+      inspectMode ? 0.5 : isMobile ? 0.74 : 0.51
+    );
+    uStageCenter.value.lerp(targetCenter, ease);
+
+    // Smooth cursor UV in [0..1]
+    targetCursorUv.set(pointerSmooth.x * 0.5 + 0.5, pointerSmooth.y * 0.5 + 0.5);
+    const curEase = 1 - Math.exp(-dt * 8.5);
+    uCursorUv.value.lerp(targetCursorUv, curEase);
+
+    // Compute aspect-corrected distance from cursor to the 3DGS sculpture's screen-space footprint:
+    // Full dramatic tcosta-style background volumetric glow when off the 3DGS object; dims smoothly when over it!
+    const dx = (uCursorUv.value.x - uStageCenter.value.x) * camera.aspect;
+    const dy = uCursorUv.value.y - uStageCenter.value.y;
+    const distToObj = Math.hypot(dx, dy);
+    const objRadius = inspectMode ? 0.44 : isMobile ? 0.28 : 0.38;
+    const offObjectFactor = Math.max(0, Math.min(1, (distToObj - objRadius * 0.72) / (objRadius * 0.62)));
+    const smoothOff = offObjectFactor * offObjectFactor * (3 - 2 * offObjectFactor);
+    const targetBgIntensity = pointerActive ? 0.05 + smoothOff * 0.95 : 0.0;
+    uCursorBgIntensity.value += (targetBgIntensity - uCursorBgIntensity.value) * (1 - Math.exp(-dt * 5.2));
+
+    const targetBoost = inspectMode ? 1.24 : 1.0;
+    uBoost.value += (targetBoost - uBoost.value) * ease;
+
+    uTime.value = elapsed;
+    uPointer.value.copy(pointerSmooth);
+  };
+
+  const dispose = () => {
+    camera.remove(mesh);
+    geo.dispose();
+    mat.dispose();
+  };
+
+  return { fitToCamera, update, dispose };
+}
+
+export async function createBacklandsStage(options: {
+  container: HTMLElement;
+  initialChapter: number;
+  onTelemetry?: (t: StageTelemetry) => void;
+  onStagePulse?: (chapterIndex: number) => void;
+}): Promise<BacklandsStageController> {
+  const { container, initialChapter, onTelemetry, onStagePulse } = options;
+
+  const params = new URLSearchParams(window.location.search);
+  const forceWebGL = params.has('webgl');
+
+  const renderer = new THREE.WebGPURenderer({
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+    forceWebGL,
+  });
+
+  await renderer.init();
+
+  const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(maxDpr);
+  renderer.setSize(
+    container.clientWidth || window.innerWidth,
+    container.clientHeight || window.innerHeight
+  );
+
+  renderer.domElement.style.display = 'block';
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#050806');
+  const envTex = buildStudioEnvironment(renderer);
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.95;
+
+  const initIsMobile = (container.clientWidth || window.innerWidth) < 900;
+
+  const camera = new THREE.PerspectiveCamera(
+    36,
+    (container.clientWidth || window.innerWidth) /
+      Math.max(1, container.clientHeight || window.innerHeight),
+    0.1,
+    100
+  );
+  scene.add(camera);
+
+  const initPreset = SPACE_PRESETS[initialChapter] ?? SPACE_PRESETS[0];
+  camera.position.set(
+    initIsMobile ? 0 : initPreset.cam.x,
+    initIsMobile ? -2.35 : initPreset.cam.y,
+    initIsMobile ? 10.6 : initPreset.cam.z
+  );
+
+  // Camera-locked procedural TSL dramatic gradient stage unified inside HDR post-processing
+  const gradientStage = createDramaticGradientStage(camera, initialChapter);
+
+  // Per-space dynamic lighting tuned for sculpted physical layers (World 03 fibers & obsidian pool)
+  const keyLight = new THREE.DirectionalLight(initPreset.key, 2.8);
+  keyLight.position.set(4.5, 6.2, 5.2);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.SpotLight(initPreset.rim, 18, 24, Math.PI * 0.45, 0.7, 1.3);
+  rimLight.position.set(-5.2, 2.8, -3.5);
+  scene.add(rimLight);
+
+  const bioBounce = new THREE.PointLight(initPreset.bio, 7.2, 16, 1.5);
+  bioBounce.position.set(0.6, -2.4, 2.6);
+  scene.add(bioBounce);
+
+  const fillLight = new THREE.DirectionalLight('#a6c0d0', 0.95);
+  fillLight.position.set(-4.0, -0.8, 4.8);
+  scene.add(fillLight);
+
+  // Floating tcosta-style cursor point light casting gentle grazing illumination onto sculpted 3D surfaces
+  const cursorPointLight = new THREE.PointLight(initPreset.cursorGlow, 0, 14, 1.7);
+  cursorPointLight.position.set(-2.5, 1.2, 3.8);
+  scene.add(cursorPointLight);
+
+  const stageGroup = new THREE.Group();
+  if (initIsMobile) {
+    stageGroup.scale.setScalar(0.56);
+  }
+  scene.add(stageGroup);
+
+  // Five distinct GPU-simulated 3DGS + TSL worlds inspired by James's art direction & moss-tree
+  const livingWorlds: LivingWorldsHandle = createLivingWorlds(initIsMobile, initialChapter);
+  stageGroup.add(livingWorlds.group);
+
+  // Unified HDR WebGPU Post-Processing Pipeline (selective Bloom + Chromatic Aberration + ACES + Vignette + Grain)
+  const post: PostPipelineHandle = createBacklandsPostPipeline(renderer, scene, camera);
+  post.setSpaceParams(initPreset.bloom, initPreset.aberration, initPreset.grain);
+
+  let customSplatName: string | null = null;
+  let currentChapter = initialChapter;
+  let inspectMode = false;
+  let disposed = false;
+
+  const isWebGPU = Boolean(
+    (renderer.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend
+  );
+  const backend: StageTelemetry['backend'] = isWebGPU ? 'webgpu' : 'webgl2';
+
+  let frames = 0;
+  let fpsTimer = 0;
+  let currentFps = 60;
+
+  const emitTelemetry = (countOverride?: number) => {
+    onTelemetry?.({
+      backend,
+      fps: currentFps,
+      splatCount: countOverride ?? livingWorlds.getElementCount(currentChapter),
+      customSplatName,
+    });
+  };
+  emitTelemetry();
+
+  const splatUrl = params.get('splat');
+  if (splatUrl) {
+    fetch(splatUrl)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('Fetch failed'))))
+      .then((buf) => {
+        const loaded = livingWorlds.loadCustomSplatBuffer(buf, splatUrl);
+        customSplatName = splatUrl.split('/').pop() || 'custom.splat';
+        emitTelemetry(loaded);
+      })
+      .catch(() => {
+        /* Keep procedural 3DGS silently on URL error */
+      });
+  }
+
+  const pointerNdc = new THREE.Vector2(0, 0);
+  const pointerSmooth = new THREE.Vector2(0, 0);
+  const pointerWorld = new THREE.Vector3(0, 0, 0);
+  const prevPointerWorld = new THREE.Vector3(0, 0, 0);
+  const pointerVel = new THREE.Vector3(0, 0, 0);
+  const raycaster = new THREE.Raycaster();
+  const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+  let dragging = false;
+  let pointerActive = false;
+
+  // Optional deterministic preview param (?cursor=u,v in 0..1 screen UV) overridden on first real pointermove
+  const cursorParam = params.get('cursor');
+  if (cursorParam) {
+    const [cu, cv] = cursorParam.split(',').map(Number);
+    if (Number.isFinite(cu) && Number.isFinite(cv)) {
+      pointerActive = true;
+      pointerNdc.set(cu * 2 - 1, cv * 2 - 1);
+      pointerSmooth.copy(pointerNdc);
+    }
+  }
+  let downX = 0;
+  let downY = 0;
+  let lastDragX = 0;
+  let lastDragY = 0;
+  let orbitYawTarget = 0;
+  let orbitPitchTarget = 0;
+  let orbitYaw = 0;
+  let orbitPitch = 0;
+
+  const onPointerMove = (e: PointerEvent) => {
+    pointerActive = true;
+    const rect = container.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    pointerNdc.set(nx, ny);
+
+    if (dragging) {
+      const dx = e.clientX - lastDragX;
+      const dy = e.clientY - lastDragY;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+      orbitYawTarget += dx * 0.0065;
+      orbitPitchTarget = Math.max(-0.68, Math.min(0.68, orbitPitchTarget + dy * 0.005));
+    }
+  };
+
+  const onPointerLeave = () => {
+    pointerActive = false;
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button, a, input, [data-ui-interactive="true"]')) return;
+    dragging = true;
+    downX = e.clientX;
+    downY = e.clientY;
+    lastDragX = e.clientX;
+    lastDragY = e.clientY;
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (dragging) {
+      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (moved < 8) {
+        // Compute exact 3D click/touch world point for fluid ripples & bubble eruptions
+        const rect = container.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+        pointerNdc.set(nx, ny);
+        raycaster.setFromCamera(pointerNdc, camera);
+        raycaster.ray.intersectPlane(dragPlane, pointerWorld);
+        livingWorlds.triggerPulse(pointerWorld);
+        onStagePulse?.(currentChapter);
+      }
+    }
+    dragging = false;
+  };
+
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('pointerdown', onPointerDown, { passive: true });
+  window.addEventListener('pointerup', onPointerUp, { passive: true });
+  document.addEventListener('pointerleave', onPointerLeave, { passive: true });
+
+  const onResize = () => {
+    const w = container.clientWidth || window.innerWidth;
+    const h = Math.max(1, container.clientHeight || window.innerHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    gradientStage.fitToCamera();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h);
+  };
+  window.addEventListener('resize', onResize);
+
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lookTarget = new THREE.Vector3(
+    initIsMobile ? 0 : initPreset.cam.lookX,
+    initIsMobile ? -2.15 : initPreset.cam.lookY,
+    0
+  );
+
+  let curBloom = initPreset.bloom;
+  let curAberration = initPreset.aberration;
+  let curGrain = initPreset.grain;
+
+  let lastMs = performance.now();
+  let elapsed = 0;
+  let rafId = 0;
+
+  const animate = (nowMs: number) => {
+    if (disposed) return;
+    rafId = window.requestAnimationFrame(animate);
+
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) / 1000));
+    lastMs = nowMs;
+    elapsed += prefersReduced ? dt * 0.15 : dt;
+
+    frames++;
+    fpsTimer += dt;
+    if (fpsTimer >= 0.75) {
+      currentFps = Math.round(frames / fpsTimer);
+      frames = 0;
+      fpsTimer = 0;
+      emitTelemetry();
+    }
+
+    const ease = 1 - Math.exp(-dt * 5.0);
+    pointerSmooth.x += (pointerNdc.x - pointerSmooth.x) * ease;
+    pointerSmooth.y += (pointerNdc.y - pointerSmooth.y) * ease;
+
+    const isMobile = window.innerWidth < 900;
+    const preset = SPACE_PRESETS[currentChapter] ?? SPACE_PRESETS[0];
+    const lightEase = 1 - Math.exp(-dt * 3.4);
+    keyLight.color.lerp(preset.key, lightEase);
+    rimLight.color.lerp(preset.rim, lightEase);
+    bioBounce.color.lerp(preset.bio, lightEase);
+
+    curBloom += (preset.bloom - curBloom) * lightEase;
+    curAberration += (preset.aberration - curAberration) * lightEase;
+    curGrain += (preset.grain - curGrain) * lightEase;
+    post.setSpaceParams(curBloom, curAberration, curGrain);
+    post.stepFrame();
+
+    gradientStage.update(
+      dt,
+      elapsed,
+      preset,
+      currentChapter,
+      pointerSmooth,
+      pointerActive,
+      isMobile,
+      inspectMode
+    );
+    cursorPointLight.color.lerp(preset.cursorGlow, lightEase);
+    cursorPointLight.position.set(pointerWorld.x, pointerWorld.y, 3.6);
+    const targetLightIntensity = pointerActive ? 6.5 : 0.0;
+    cursorPointLight.intensity += (targetLightIntensity - cursorPointLight.intensity) * (1 - Math.exp(-dt * 4.5));
+
+    if (!dragging && !inspectMode) {
+      orbitYawTarget *= Math.exp(-dt * 0.85);
+      orbitPitchTarget *= Math.exp(-dt * 0.85);
+    }
+    orbitYaw += (orbitYawTarget - orbitYaw) * ease;
+    orbitPitch += (orbitPitchTarget - orbitPitch) * ease;
+
+    const targetScale = isMobile && !inspectMode ? 0.56 : 1.0;
+    stageGroup.scale.x += (targetScale - stageGroup.scale.x) * ease;
+    stageGroup.scale.y += (targetScale - stageGroup.scale.y) * ease;
+    stageGroup.scale.z += (targetScale - stageGroup.scale.z) * ease;
+
+    const targetCamX = inspectMode ? 0 : isMobile ? 0 : preset.cam.x;
+    const targetCamY = inspectMode ? 0.15 : isMobile ? -2.35 : preset.cam.y;
+    const targetCamZ = inspectMode ? 6.0 : isMobile ? 10.6 : preset.cam.z;
+
+    const camEase = 1 - Math.exp(-dt * 3.2);
+    camera.position.x += (targetCamX + pointerSmooth.x * 0.36 - camera.position.x) * camEase;
+    camera.position.y += (targetCamY + pointerSmooth.y * 0.24 - camera.position.y) * camEase;
+    camera.position.z += (targetCamZ - camera.position.z) * camEase;
+
+    const targetLookX = inspectMode ? 0 : isMobile ? 0 : preset.cam.lookX;
+    const targetLookY = inspectMode ? 0 : isMobile ? -2.15 : preset.cam.lookY;
+    lookTarget.x += (targetLookX - lookTarget.x) * camEase;
+    lookTarget.y += (targetLookY - lookTarget.y) * camEase;
+    camera.lookAt(lookTarget);
+
+    stageGroup.rotation.y = orbitYaw;
+    stageGroup.rotation.x = orbitPitch;
+
+    raycaster.setFromCamera(pointerSmooth, camera);
+    prevPointerWorld.copy(pointerWorld);
+    raycaster.ray.intersectPlane(dragPlane, pointerWorld);
+    pointerVel.subVectors(pointerWorld, prevPointerWorld).divideScalar(Math.max(dt, 0.008));
+
+    livingWorlds.update(elapsed, dt, camera, pointerWorld, pointerVel, pointerSmooth);
+    post.render();
+  };
+
+  // Immediate frame 0 render — zero external image texture latency!
+  camera.lookAt(lookTarget);
+  gradientStage.update(1.0, 0, initPreset, initialChapter, pointerSmooth, false, initIsMobile, false);
+  livingWorlds.update(0, 0.016, camera, pointerWorld, pointerVel, pointerSmooth);
+  post.render();
+  rafId = window.requestAnimationFrame(animate);
+
+  return {
+    setChapter(index: number) {
+      const n = SPACE_PRESETS.length;
+      currentChapter = ((index % n) + n) % n;
+      livingWorlds.setChapter(currentChapter);
+      emitTelemetry();
+    },
+    setInspectMode(inspect: boolean) {
+      inspectMode = inspect;
+    },
+    triggerPulse() {
+      livingWorlds.triggerPulse();
+    },
+    async loadSplatFile(file: File): Promise<number> {
+      const buf = await file.arrayBuffer();
+      const loaded = livingWorlds.loadCustomSplatBuffer(buf, file.name);
+      customSplatName = file.name;
+      emitTelemetry(loaded);
+      return loaded;
+    },
+    async loadImageFile(file: File): Promise<number> {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Image decode failed'));
+          el.src = url;
+        });
+        const loaded = livingWorlds.loadImageAs3DGS(
+          img,
+          img.naturalWidth || img.width,
+          img.naturalHeight || img.height,
+          file.name
+        );
+        customSplatName = file.name;
+        emitTelemetry(loaded);
+        return loaded;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    resetSplat() {
+      customSplatName = null;
+      livingWorlds.resetCustomSplat();
+      livingWorlds.setChapter(currentChapter);
+      emitTelemetry(livingWorlds.getElementCount(currentChapter));
+    },
+    dispose() {
+      disposed = true;
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('pointerleave', onPointerLeave);
+      window.removeEventListener('resize', onResize);
+      post.dispose();
+      gradientStage.dispose();
+      livingWorlds.dispose();
+      envTex.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    },
+  };
+}
