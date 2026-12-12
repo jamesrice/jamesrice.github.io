@@ -123,11 +123,11 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
   {
     id: 'fiction-tribe',
     shortName: 'Fiction Tribe',
-    name: 'Fiction Tribe',
+    name: 'Fiction Tribe™',
     role: 'CEO & Co-Founder',
     period: 'From Dec 2011',
     summary:
-      'Fiction Tribe™ is a frontier creative studio directing AI for brand storytelling, digital campaigns, and agentic workflows. The future arrives fast, and we are experts at guiding companies through rapidly shifting terrain so they are built to win tomorrow.',
+      'Fiction Tribe is a frontier creative studio directing AI for brand storytelling, digital campaigns, and agentic workflows. The future arrives fast, and we are experts at guiding companies through rapidly shifting terrain so they are built to win tomorrow.',
     href: 'https://fictiontribe.com',
     hrefLabel: 'fictiontribe.com',
   },
