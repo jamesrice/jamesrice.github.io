@@ -66,6 +66,9 @@ export function App() {
     if (CHAPTERS[wrapped]?.id !== 'fragments') {
       setMiniPdfOpen(false);
     }
+    if (CHAPTERS[wrapped]?.id !== 'lab') {
+      setDragOverMedia(false);
+    }
     if (mainScrollRef.current) {
       mainScrollRef.current.scrollTop = 0;
     }
@@ -178,10 +181,10 @@ export function App() {
     return () => window.removeEventListener('wheel', onWheel);
   }, [chapterIndex, goToChapter]);
 
-  // Transform dropped photo or sketch into a live 3DGS sculpture (also quietly supports .splat)
+  // Transform dropped photo or sketch into a live 3DGS sculpture (scoped strictly to the Lab section)
   const handleDroppedFile = useCallback(
     async (file: File) => {
-      if (!stageCtrlRef.current) return;
+      if (!stageCtrlRef.current || CHAPTERS[chapterIndex]?.id !== 'lab') return;
       try {
         if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(file.name)) {
           const count = await stageCtrlRef.current.loadImageFile(file);
@@ -196,12 +199,12 @@ export function App() {
         showToast('Could not sculpt image — try a PNG, JPG, WEBP, or SVG photo or sketch.');
       }
     },
-    [showToast]
+    [chapterIndex, showToast]
   );
 
   const handleSculptPhotoUrl = useCallback(
     async (imageUrl: string, title: string) => {
-      if (!stageCtrlRef.current) return;
+      if (!stageCtrlRef.current || CHAPTERS[chapterIndex]?.id !== 'lab') return;
       try {
         const res = await fetch(imageUrl);
         if (!res.ok) throw new Error('Image fetch failed');
@@ -213,7 +216,7 @@ export function App() {
         showToast(`Could not sculpt ${title}`);
       }
     },
-    [showToast]
+    [chapterIndex, showToast]
   );
 
   const handleToggleAudio = () => {
@@ -223,11 +226,13 @@ export function App() {
   };
 
   const currentChapter = CHAPTERS[chapterIndex];
+  const isLabChapter = currentChapter.id === 'lab';
 
   return (
     <div
       className="relative w-full h-[100dvh] overflow-hidden select-none flex flex-col"
       onDragOver={(e) => {
+        if (!isLabChapter) return;
         e.preventDefault();
         setDragOverMedia(true);
       }}
@@ -235,6 +240,7 @@ export function App() {
         if (e.currentTarget === e.target) setDragOverMedia(false);
       }}
       onDrop={(e) => {
+        if (!isLabChapter) return;
         e.preventDefault();
         setDragOverMedia(false);
         const file = e.dataTransfer.files?.[0];

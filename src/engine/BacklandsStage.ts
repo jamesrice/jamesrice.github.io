@@ -760,7 +760,12 @@ export async function createBacklandsStage(options: {
   return {
     setChapter(index: number) {
       const n = SPACE_PRESETS.length;
-      currentChapter = ((index % n) + n) % n;
+      const next = ((index % n) + n) % n;
+      if (customSplatName !== null && next !== currentChapter) {
+        customSplatName = null;
+        livingWorlds.resetCustomSplat();
+      }
+      currentChapter = next;
       livingWorlds.setChapter(currentChapter);
       emitTelemetry();
     },
