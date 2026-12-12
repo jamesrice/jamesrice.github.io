@@ -115,7 +115,7 @@ export const ORIGIN_PARAGRAPHS: ReadonlyArray<string> = [
 export const CARES =
   'Small business, generative AI, democracy, oceans & whales, mountains, water, and family.';
 
-/** Active companies, investments, and leadership roles (Microdose ahead of Lagoon, Lagoon last). */
+/** Active companies, investments, and leadership roles (databot & Microdose ahead of Tribe Global; Lagoon last). */
 export const VENTURES: ReadonlyArray<VentureEntry> = [
   {
     id: 'fiction-tribe',
@@ -124,7 +124,7 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
     role: 'CEO & Co-Founder',
     period: 'From Dec 2011',
     summary:
-      'Leading a frontier creative studio directing AI for brand storytelling, digital campaigns, and agentic workflows. The future arrives fast, and we are experts at guiding companies through rapidly shifting terrain so they are built to win tomorrow.',
+      'Fiction Tribe™ is a frontier creative studio directing AI for brand storytelling, digital campaigns, and agentic workflows. The future arrives fast, and we are experts at guiding companies through rapidly shifting terrain so they are built to win tomorrow.',
     href: 'https://fictiontribe.com',
     hrefLabel: 'fictiontribe.com',
   },
@@ -140,17 +140,6 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
     hrefLabel: 'leviathansystems.ai',
   },
   {
-    id: 'tribe-global',
-    shortName: 'Tribe Global',
-    name: 'Tribe Global',
-    role: 'Board Member',
-    period: 'From 2018',
-    summary:
-      'An international network of like-minded independent creative and communications agencies sharing culture, learning, and cross-border collaboration to deliver business advantage for clients worldwide.',
-    href: 'https://wearetribeglobal.com',
-    hrefLabel: 'wearetribeglobal.com',
-  },
-  {
     id: 'databot',
     shortName: 'databot',
     name: 'databot™',
@@ -162,17 +151,6 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
     hrefLabel: 'databot.us.com',
   },
   {
-    id: 'ideba',
-    shortName: 'Ideba',
-    name: 'Ideba',
-    role: 'Chief Digital Officer',
-    period: 'From Nov 2011',
-    summary:
-      'Guiding digital strategy for a customer research firm, turning insights into action.',
-    href: 'https://idebamarketing.com',
-    hrefLabel: 'idebamarketing.com',
-  },
-  {
     id: 'microdose',
     shortName: 'Microdose',
     name: 'Microdose',
@@ -182,6 +160,28 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
       'Early-stage CPG brand crafting efficacy-first, low-dose cannabinoid and botanical products built to open hearts and minds to alternative means of health and play.',
     href: 'https://microdose.com',
     hrefLabel: 'microdose.com',
+  },
+  {
+    id: 'tribe-global',
+    shortName: 'Tribe Global',
+    name: 'Tribe Global',
+    role: 'Board Member',
+    period: 'From 2018',
+    summary:
+      'An international network of like-minded independent creative and communications agencies sharing culture, learning, and cross-border collaboration to deliver business advantage for clients worldwide.',
+    href: 'https://wearetribeglobal.com',
+    hrefLabel: 'wearetribeglobal.com',
+  },
+  {
+    id: 'ideba',
+    shortName: 'Ideba',
+    name: 'Ideba',
+    role: 'Chief Digital Officer',
+    period: 'From Nov 2011',
+    summary:
+      'Guiding digital strategy for a customer research firm, turning insights into action.',
+    href: 'https://idebamarketing.com',
+    hrefLabel: 'idebamarketing.com',
   },
   {
     id: 'lagoon',
@@ -196,7 +196,7 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
   },
 ];
 
-/** Earlier career leadership & founding history in chronological order (1994 -> 2015). */
+/** Earlier career leadership & founding history (1994–2015). */
 export const CAREER_HISTORY: ReadonlyArray<VentureEntry> = [
   {
     id: 'mediaphex',
@@ -215,30 +215,28 @@ export const CAREER_HISTORY: ReadonlyArray<VentureEntry> = [
       'Built a top-20 U.S. interactive firm on a multi-city collaborative model, raised $20M in venture capital, and watched it later acquired by Accenture. Named Idaho Business Journal 40 Under 40 (1998).',
   },
   {
-    id: 'cmd-oliver',
-    shortName: 'CMD · Oliver Russell',
-    name: 'CMD & Oliver Russell',
-    role: 'Creative Director & Brand Strategy Director',
-    period: '2003 – 2007',
-    summary:
-      'Headed the interactive discipline at CMD in Portland (2003–05), then built a digital satellite office for boutique brand agency Oliver Russell (2005–07).',
-  },
-  {
-    id: 'art-institutes',
-    shortName: 'Art Institutes',
-    name: 'The Art Institutes',
-    role: 'Instructor — UX Design (WDIM241)',
-    period: '2006 – 2009',
-    summary:
-      'Taught fall and spring courses in Introduction to User Experience Design in Portland alongside studio leadership.',
-  },
-  {
     id: 'ascentium',
     name: 'Ascentium',
     role: 'Partner / Creative Director, Digital Experience Strategy',
     period: '2007 – 2011',
     summary:
       'Partnered with strong creative and technical teams to lead digital experience strategy and enterprise brand work.',
+  },
+  {
+    id: 'cmd',
+    name: 'CMD',
+    role: 'Creative Director',
+    period: '2003 – 2005',
+    summary:
+      'Headed the interactive discipline for an integrated agency in Portland — leading pitches, digital wins, and cross-disciplinary creative teams.',
+  },
+  {
+    id: 'oliver-russell',
+    name: 'Oliver Russell',
+    role: 'Brand Strategy Director',
+    period: '2005 – 2007',
+    summary:
+      'Built a Portland satellite office focused on digital strategy and experience for a boutique, highly creative brand agency.',
   },
   {
     id: 'gravity-zero',

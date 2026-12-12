@@ -41,7 +41,7 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Feather-light directional readability veil: lets the procedural WebGPU stage gradient breathe full-frame */
+/* Directional readability veil: keeps foreground text razor-sharp over bright 3D scenes while letting the right stage shine */
 .bk-readability-veil {
   position: fixed;
   inset: 0;
@@ -50,19 +50,58 @@ body,
   background:
     linear-gradient(
       96deg,
-      rgba(5, 8, 6, 0.62) 0%,
-      rgba(5, 8, 6, 0.36) 32%,
-      rgba(5, 8, 6, 0.04) 58%,
-      rgba(5, 8, 6, 0.0) 100%
+      rgba(5, 8, 6, 0.78) 0%,
+      rgba(5, 8, 6, 0.6) 36%,
+      rgba(5, 8, 6, 0.22) 54%,
+      rgba(5, 8, 6, 0.0) 70%
     ),
     linear-gradient(
       180deg,
-      rgba(5, 8, 6, 0.34) 0%,
-      rgba(5, 8, 6, 0.0) 20%,
-      rgba(5, 8, 6, 0.0) 70%,
-      rgba(5, 8, 6, 0.52) 100%
+      rgba(5, 8, 6, 0.42) 0%,
+      rgba(5, 8, 6, 0.0) 18%,
+      rgba(5, 8, 6, 0.0) 72%,
+      rgba(5, 8, 6, 0.56) 100%
     );
   transition: opacity 0.55s var(--ease-out-expo);
+}
+
+/* Full-viewport seamless atmospheric scrim for Origin so light copy stays razor-sharp over the bright jellyfish & waterline with zero box edge */
+.bk-readability-veil--origin {
+  background:
+    linear-gradient(
+      96deg,
+      rgba(4, 8, 10, 0.9) 0%,
+      rgba(4, 8, 10, 0.8) 38%,
+      rgba(4, 8, 10, 0.44) 56%,
+      rgba(4, 8, 10, 0.0) 74%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(4, 8, 10, 0.5) 0%,
+      rgba(4, 8, 10, 0.0) 20%,
+      rgba(4, 8, 10, 0.0) 70%,
+      rgba(4, 8, 10, 0.64) 100%
+    );
+}
+
+@media (max-width: 1120px) and (min-aspect-ratio: 11/10) {
+  .bk-readability-veil--origin {
+    background:
+      linear-gradient(
+        96deg,
+        rgba(4, 8, 10, 0.92) 0%,
+        rgba(4, 8, 10, 0.86) 48%,
+        rgba(4, 8, 10, 0.66) 66%,
+        rgba(4, 8, 10, 0.0) 84%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(4, 8, 10, 0.54) 0%,
+        rgba(4, 8, 10, 0.0) 20%,
+        rgba(4, 8, 10, 0.0) 70%,
+        rgba(4, 8, 10, 0.68) 100%
+      );
+  }
 }
 
 .bk-glass {
@@ -143,10 +182,20 @@ a {
     background: linear-gradient(
       180deg,
       rgba(5, 8, 6, 0.72) 0%,
-      rgba(5, 8, 6, 0.24) 14%,
-      rgba(5, 8, 6, 0.34) 28%,
-      rgba(5, 8, 6, 0.88) 44%,
-      rgba(5, 8, 6, 0.96) 100%
+      rgba(5, 8, 6, 0.36) 14%,
+      rgba(5, 8, 6, 0.68) 28%,
+      rgba(5, 8, 6, 0.9) 44%,
+      rgba(5, 8, 6, 0.97) 100%
+    );
+  }
+  .bk-readability-veil--origin {
+    background: linear-gradient(
+      180deg,
+      rgba(4, 8, 10, 0.82) 0%,
+      rgba(4, 8, 10, 0.66) 16%,
+      rgba(4, 8, 10, 0.84) 32%,
+      rgba(4, 8, 10, 0.93) 50%,
+      rgba(4, 8, 10, 0.98) 100%
     );
   }
 }

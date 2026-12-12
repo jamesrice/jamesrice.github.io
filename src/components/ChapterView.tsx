@@ -40,6 +40,24 @@ interface ChapterViewProps {
 const SECTION_HEADLINE_CLASS =
   'm-0 text-[clamp(1.38rem,min(3.8vw,5.2dvh),3.1rem)] font-extrabold leading-[1.03] tracking-[-0.036em] text-[var(--ink)] [text-wrap:balance]';
 
+/** Spell out positive integers (0–99+) in English words for editorial headlines. */
+function numberToEnglishWords(n: number): string {
+  const ones = [
+    'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+    'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+    'seventeen', 'eighteen', 'nineteen',
+  ];
+  const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const clamped = Math.max(0, Math.floor(n));
+  if (clamped < 20) return ones[clamped];
+  if (clamped < 100) {
+    const t = Math.floor(clamped / 10);
+    const r = clamped % 10;
+    return r === 0 ? tens[t] : `${tens[t]}-${ones[r]}`;
+  }
+  return String(clamped);
+}
+
 /** Render numeric tokens in tabular JetBrains Mono while keeping surrounding words in Plus Jakarta Sans. */
 function renderMixedDate(text: string) {
   const parts = text.split(/(\d+\+?)/g);
@@ -132,14 +150,14 @@ export function ChapterView({
 
   if (chapter === 'origin') {
     return (
-      <div key="origin" className="bk-chapter-enter max-w-[600px]">
-        <h2 className={SECTION_HEADLINE_CLASS}>
+      <div key="origin" className="bk-chapter-enter max-w-[580px]">
+        <h2 className={`${SECTION_HEADLINE_CLASS} drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]`}>
           Let Humans Reign.
         </h2>
 
         <div
           data-ui-interactive="true"
-          className="mt-3.5 sm:mt-5 space-y-3 sm:space-y-3.5 text-[0.86rem] sm:text-[0.95rem] leading-[1.56] sm:leading-[1.64] text-[var(--ink)]/88 max-w-[56ch]"
+          className="mt-3.5 sm:mt-5 space-y-3 sm:space-y-3.5 text-[0.86rem] sm:text-[0.95rem] leading-[1.56] sm:leading-[1.64] text-[var(--ink)]/94 max-w-[56ch] drop-shadow-[0_1px_10px_rgba(0,0,0,0.95)]"
         >
           {ORIGIN_PARAGRAPHS.map((para, idx) => (
             <p key={idx} className="m-0">
@@ -148,7 +166,7 @@ export function ChapterView({
           ))}
         </div>
 
-        <p className="mt-4 sm:mt-5 mb-0 pt-3 sm:pt-3.5 border-t border-[var(--hairline)] text-[0.82rem] sm:text-[0.86rem] text-[var(--muted)] max-w-[54ch]">
+        <p className="mt-4 sm:mt-5 mb-0 pt-3 sm:pt-3.5 border-t border-[var(--hairline)] text-[0.82rem] sm:text-[0.86rem] text-[var(--ink)]/82 max-w-[54ch] drop-shadow-[0_1px_8px_rgba(0,0,0,0.9)]">
           <strong className="text-[var(--gold)] font-semibold">Cares:</strong> {CARES}
         </p>
       </div>
@@ -156,11 +174,12 @@ export function ChapterView({
   }
 
   if (chapter === 'ventures') {
-    const yearsSince1994 = new Date().getFullYear() - 1994;
+    const yearsWords = numberToEnglishWords(new Date().getFullYear() - 1994);
+    const yearsLabel = yearsWords.charAt(0).toUpperCase() + yearsWords.slice(1);
     return (
       <div key="ventures" className="bk-chapter-enter max-w-[680px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
-          {yearsSince1994} years building digital consultancies and products defining the future of
+          {yearsLabel} years building digital consultancies and products defining the future of
           brand.
         </h2>
 
@@ -564,7 +583,7 @@ export function ChapterView({
                 const slide = slides[safeIdx];
                 return (
                   <>
-                    <div className="relative h-[136px] sm:h-[184px] bg-black/60 overflow-hidden group">
+                    <div className="relative h-[164px] sm:h-[214px] bg-black/60 overflow-hidden group">
                       <button
                         type="button"
                         onClick={() => {
@@ -607,37 +626,11 @@ export function ChapterView({
                       </button>
                     </div>
 
-                    <div className="px-3.5 sm:px-5 pt-2.5 pb-3.5 sm:pb-4 flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1 min-w-0 bk-scroll-pane">
-                          {slides.map((s, idx) => {
-                            const isCurrent = idx === safeIdx;
-                            return (
-                              <button
-                                key={s.id}
-                                type="button"
-                                onClick={() => {
-                                  onPlayClick();
-                                  setStudyIndex(idx);
-                                }}
-                                aria-label={`View ${s.title}`}
-                                aria-current={isCurrent ? 'true' : undefined}
-                                className={`relative w-9 h-7 sm:w-10 sm:h-7 rounded-md overflow-hidden p-0 shrink-0 cursor-pointer transition-all border ${
-                                  isCurrent
-                                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent)] opacity-100'
-                                    : 'border-white/15 opacity-55 hover:opacity-95'
-                                }`}
-                              >
-                                <img
-                                  src={s.imageSrc}
-                                  alt=""
-                                  style={{ objectPosition: s.focalPoint ?? '50% 50%' }}
-                                  className="w-full h-full object-cover block"
-                                />
-                              </button>
-                            );
-                          })}
-                        </div>
+                    <div className="px-3.5 sm:px-5 pt-3 pb-3.5 sm:pb-4 flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="m-0 text-sm sm:text-base font-extrabold tracking-[-0.02em] text-[var(--ink)]">
+                          {slide.title}
+                        </h3>
 
                         <button
                           type="button"
@@ -650,12 +643,6 @@ export function ChapterView({
                           <Sparkles className="w-3 h-3" aria-hidden="true" />
                           <span>Sculpt Scene</span>
                         </button>
-                      </div>
-
-                      <div className="flex items-baseline justify-between gap-3">
-                        <h3 className="m-0 text-sm sm:text-base font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                          {slide.title}
-                        </h3>
                       </div>
 
                       <p className="m-0 min-h-[3.75rem] text-[0.8rem] sm:text-[0.86rem] leading-[1.46] text-[var(--ink)]/84 line-clamp-3">

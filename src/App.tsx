@@ -278,7 +278,7 @@ export function App() {
 
       {/* Subtle Readability Gradient Veil (dissolves cleanly in Inspect Mode) */}
       <div
-        className={`bk-readability-veil ${inspectMode ? 'opacity-0' : 'opacity-100'}`}
+        className={`bk-readability-veil ${currentChapter.id === 'origin' ? 'bk-readability-veil--origin' : ''} ${inspectMode ? 'opacity-0' : 'opacity-100'}`}
         aria-hidden="true"
       />
 
