@@ -1,3 +1,5 @@
+import blogEntries from './blogs.json';
+
 export type ChapterId = 'identity' | 'origin' | 'ventures' | 'fragments' | 'lab' | 'connect';
 
 export interface ChapterMeta {
@@ -26,7 +28,8 @@ export interface FragmentEntry {
   date: string;
   location: string;
   href: string;
-  embedSrc: string;
+  embedSrc?: string;
+  embedInPagePdf?: boolean;
   format: string;
 }
 
@@ -35,6 +38,8 @@ export interface LabGallerySlide {
   title: string;
   caption: string;
   imageSrc: string;
+  /** CSS object-position keeping the primary subject cleanly framed on compact vertical screens. */
+  focalPoint?: string;
 }
 
 export interface LabArtifact {
@@ -110,7 +115,7 @@ export const ORIGIN_PARAGRAPHS: ReadonlyArray<string> = [
 export const CARES =
   'Small business, generative AI, democracy, oceans & whales, mountains, water, and family.';
 
-/** Active companies, investments, and leadership roles (ordered explicitly by priority). */
+/** Active companies, investments, and leadership roles (Microdose ahead of Lagoon, Lagoon last). */
 export const VENTURES: ReadonlyArray<VentureEntry> = [
   {
     id: 'fiction-tribe',
@@ -119,7 +124,7 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
     role: 'CEO & Co-Founder',
     period: 'From Dec 2011',
     summary:
-      'AI can give you thousands of answers, but still requires human imagination to guide it. Leading a frontier creative studio directing AI for brand storytelling, digital campaigns, and agentic workflows.',
+      'Leading a frontier creative studio directing AI for brand storytelling, digital campaigns, and agentic workflows. The future arrives fast, and we are experts at guiding companies through rapidly shifting terrain so they are built to win tomorrow.',
     href: 'https://fictiontribe.com',
     hrefLabel: 'fictiontribe.com',
   },
@@ -150,22 +155,11 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
     shortName: 'databot',
     name: 'databot™',
     role: 'Investor',
-    period: 'From 2023',
+    period: 'From June 2023',
     summary:
       'Early-stage educational technology company behind a compact 16-sensor STEM & STEAM hardware platform — streaming real-time physical data for coding, robotics, science labs, and hands-on AI discovery.',
     href: 'https://databot.us.com',
     hrefLabel: 'databot.us.com',
-  },
-  {
-    id: 'lagoon',
-    shortName: 'Lagoon',
-    name: 'Lagoon',
-    role: 'Co-Founder',
-    period: 'From Sep 2022',
-    summary:
-      'Extending every screen — digital signage, websites, marquees, and executive presentations — into frictionless, personalized interactive mobile experiences spanning AR, avatars, and gamification.',
-    href: 'https://lagoonlive.com',
-    hrefLabel: 'lagoonlive.com',
   },
   {
     id: 'ideba',
@@ -183,11 +177,22 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
     shortName: 'Microdose',
     name: 'Microdose',
     role: 'Investor',
-    period: 'From Jan 2022',
+    period: 'From Nov 2021',
     summary:
       'Early-stage CPG brand crafting efficacy-first, low-dose cannabinoid and botanical products built to open hearts and minds to alternative means of health and play.',
     href: 'https://microdose.com',
     hrefLabel: 'microdose.com',
+  },
+  {
+    id: 'lagoon',
+    shortName: 'Lagoon',
+    name: 'Lagoon',
+    role: 'Co-Founder',
+    period: 'From Sep 2022',
+    summary:
+      'Extending every screen — digital signage, websites, marquees, and executive presentations — into frictionless, personalized interactive mobile experiences spanning AR, avatars, and gamification.',
+    href: 'https://lagoonlive.com',
+    hrefLabel: 'lagoonlive.com',
   },
 ];
 
@@ -303,8 +308,8 @@ export const EDUCATION: ReadonlyArray<VentureEntry> = [
   },
 ];
 
-/** Perspectives, frameworks, field notes, and case studies ("Fragments") — embedded full-window on click. */
-export const FRAGMENTS: ReadonlyArray<FragmentEntry> = [
+/** Core perspectives, field decks, and practitioner resources ("Fragments"). */
+const CORE_FRAGMENTS: ReadonlyArray<FragmentEntry> = [
   {
     id: 'hyper-imagination',
     title: 'Unlock Hyper Imagination',
@@ -313,7 +318,7 @@ export const FRAGMENTS: ReadonlyArray<FragmentEntry> = [
     date: 'June 2023',
     location: 'Mexico City, MX',
     href: '/assets/pdf/unlock_hyper_imagination.pdf',
-    embedSrc: '/assets/pdf/unlock_hyper_imagination.pdf#view=FitH',
+    embedInPagePdf: true,
     format: 'Field Deck',
   },
   {
@@ -324,7 +329,7 @@ export const FRAGMENTS: ReadonlyArray<FragmentEntry> = [
     date: 'May 2023',
     location: 'Copenhagen, DK',
     href: '/assets/pdf/imagine_prompting.pdf',
-    embedSrc: '/assets/pdf/imagine_prompting.pdf#view=FitH',
+    embedInPagePdf: true,
     format: 'Field Deck',
   },
   {
@@ -335,21 +340,7 @@ export const FRAGMENTS: ReadonlyArray<FragmentEntry> = [
     date: 'April 2022',
     location: 'Dubai, UAE',
     href: 'https://bit.ly/10xfuturebrand',
-    embedSrc:
-      'https://docs.google.com/presentation/d/e/2PACX-1vQC9C3HeWy7i2bf1m9SLcHkeeRy5S9B9FBgo3y8SCTFdk_vxuQVJgfNAxMcald5TRBhuPjFIElMV9-D/embed?start=false&loop=false&delayms=5000',
     format: 'Deck',
-  },
-  {
-    id: 'comcast',
-    title: 'Comcast — Internet Security Case Study',
-    topic:
-      'Creative direction and brand storytelling demystifying consumer network security.',
-    date: 'Oct 2022',
-    location: 'Portland, OR',
-    href: 'https://vimeo.com/771865058/f7dfccbad6',
-    embedSrc:
-      'https://player.vimeo.com/video/771865058?h=f7dfccbad6&autoplay=1&title=0&byline=0&portrait=0',
-    format: 'Case Study',
   },
   {
     id: 'aaia-resources',
@@ -359,10 +350,24 @@ export const FRAGMENTS: ReadonlyArray<FragmentEntry> = [
     date: 'June 2025',
     location: 'Portland, OR',
     href: '/resources/',
-    embedSrc: '/resources/',
     format: 'Field Notes',
   },
 ];
+
+/** Automated blog articles published to backlands.com/blogs via src/data/blogs.json. */
+export const BLOG_FRAGMENTS: ReadonlyArray<FragmentEntry> = (
+  blogEntries as ReadonlyArray<Partial<FragmentEntry>>
+).map((entry, idx) => ({
+  id: entry.id ?? `blog-${idx + 1}`,
+  title: entry.title ?? 'Untitled Dispatch',
+  topic: entry.topic ?? '',
+  date: entry.date ?? '',
+  location: entry.location ?? 'Backlands',
+  href: entry.href ?? '/blogs/',
+  format: entry.format ?? 'Blog',
+}));
+
+export const FRAGMENTS: ReadonlyArray<FragmentEntry> = [...BLOG_FRAGMENTS, ...CORE_FRAGMENTS];
 
 export const UNLOCK_MINI_FRAGMENT: FragmentEntry = {
   id: 'unlock-mini',
@@ -371,7 +376,7 @@ export const UNLOCK_MINI_FRAGMENT: FragmentEntry = {
   date: '2025',
   location: 'Portland, OR',
   href: '/assets/pdf/unlock-mini.pdf',
-  embedSrc: '/assets/pdf/unlock-mini.pdf#view=FitH',
+  embedInPagePdf: true,
   format: 'PDF',
 };
 
@@ -477,6 +482,7 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
         caption:
           'Shot from above, a party costume woman in water with her face and open eyes covered by melted red ice, high fashion photo shoot, rotated angle, experimental filmmaking, 50mm lens, twilight, split toning.',
         imageSrc: '/assets/img/12.jpg',
+        focalPoint: '50% 48%',
       },
       {
         id: 'mj-13',
@@ -484,6 +490,7 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
         caption:
           'Cinematic photography, a luxury fashion campaign with leather outfits, three models destroying a British red phone booth, shattered glass, raw emotion, 35mm, natural film grain.',
         imageSrc: '/assets/img/13.jpg',
+        focalPoint: '52% 42%',
       },
       {
         id: 'mj-14',
@@ -491,6 +498,7 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
         caption:
           'Candid paparazzi-style capture at a desert trophy truck show with race vehicles in the background, shot on a Hasselblad medium format camera.',
         imageSrc: '/assets/img/14.jpg',
+        focalPoint: '65% 42%',
       },
       {
         id: 'mj-15',
@@ -498,6 +506,7 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
         caption:
           'Vintage polaroid image of a slinky cyborg with big antennas, candid upper-body editorial capture.',
         imageSrc: '/assets/img/15.jpg',
+        focalPoint: '50% 42%',
       },
       {
         id: 'mj-16',
@@ -505,6 +514,7 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
         caption:
           'Macro study of glossy black lips framed by fractured crystal shards and suspended droplets under stark glacial lighting.',
         imageSrc: '/assets/img/16.jpg',
+        focalPoint: '50% 50%',
       },
       {
         id: 'mj-17',
@@ -512,6 +522,79 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
         caption:
           'Editorial portrait in rust-stained linen amidst skeletal sun-bleached cars and drifting dust haze.',
         imageSrc: '/assets/img/17.jpg',
+        focalPoint: '50% 18%',
+      },
+      {
+        id: 'study-01',
+        title: 'Suburban Kaiju Drift',
+        caption:
+          'Golden-hour brick terrace where a towering spotted inflatable sea monster looms behind a crawling infant on rain-slick paving stones.',
+        imageSrc: '/assets/img/studies/study-01.jpg',
+        focalPoint: '50% 56%',
+      },
+      {
+        id: 'study-02',
+        title: 'Midnight Tub Noir',
+        caption:
+          'High-contrast monochrome film still of a tailored blonde reader perched on a vintage clawfoot bathtub beneath patterned wallpaper.',
+        imageSrc: '/assets/img/studies/study-02.jpg',
+        focalPoint: '60% 28%',
+      },
+      {
+        id: 'study-03',
+        title: 'Cold Wire Alibi',
+        caption:
+          'Wide-angle cyan-noir table scene with oversized sunglasses, coiled landline receiver, and a cool observer watching across the lacquer bar.',
+        imageSrc: '/assets/img/studies/study-03.jpg',
+        focalPoint: '50% 36%',
+      },
+      {
+        id: 'study-04',
+        title: 'Cobalt Shadow Chorus',
+        caption:
+          'Split cobalt and chartreuse studio projection framing eyes behind parted fingers and three stark silhouette profiles.',
+        imageSrc: '/assets/img/studies/study-04.jpg',
+        focalPoint: '50% 42%',
+      },
+      {
+        id: 'study-05',
+        title: 'Fever Dream Recess',
+        caption:
+          'Surreal editorial close-up of an astonished schoolgirl framed by floral-crowned mascots offering vivid cartoon brain sculptures.',
+        imageSrc: '/assets/img/studies/study-05.jpg',
+        focalPoint: '50% 38%',
+      },
+      {
+        id: 'study-06',
+        title: 'Crimson Signal Fracture',
+        caption:
+          'Studio portrait sheared by incandescent crimson horizontal scan-bars and analog telemetry distortion.',
+        imageSrc: '/assets/img/studies/study-06.jpg',
+        focalPoint: '50% 38%',
+      },
+      {
+        id: 'study-07',
+        title: 'Scarlet Torch Procession',
+        caption:
+          'Velvet-crimson mitered figures in porcelain tear-stained masks bearing iron torches through a misty European square.',
+        imageSrc: '/assets/img/studies/study-07.jpg',
+        focalPoint: '50% 34%',
+      },
+      {
+        id: 'study-08',
+        title: 'Tile & Smoke Syndicate',
+        caption:
+          'Teal-drenched tiled chamber portrait in sharp pinstripes and wide-brim fedora with cigarette smoke curling upward.',
+        imageSrc: '/assets/img/studies/study-08.jpg',
+        focalPoint: '50% 24%',
+      },
+      {
+        id: 'study-09',
+        title: 'Gauze & Silence',
+        caption:
+          'Stark chiaroscuro beauty macro bound in textured white gauze strips leaving a single cool gaze and parted lips exposed.',
+        imageSrc: '/assets/img/studies/study-09.jpg',
+        focalPoint: '50% 44%',
       },
     ],
   },

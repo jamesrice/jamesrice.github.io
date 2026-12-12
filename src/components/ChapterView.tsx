@@ -18,15 +18,17 @@ import {
   LAB_DIGITAL,
   LAB_PLAY,
   ORIGIN_PARAGRAPHS,
+  UNLOCK_MINI_FRAGMENT,
   VENTURES,
   type ChapterId,
+  type FragmentEntry,
 } from '../data/cv';
 
 interface ChapterViewProps {
   chapter: ChapterId;
   onNextChapter: () => void;
-  miniPdfOpen: boolean;
-  onToggleMiniPdf: () => void;
+  activePdfId: string | null;
+  onTogglePdf: (fragment: FragmentEntry) => void;
   onTriggerImageUpload: () => void;
   onSculptPhotoUrl: (imageUrl: string, title: string) => void;
   onPlayClick: () => void;
@@ -55,8 +57,8 @@ function renderMixedDate(text: string) {
 export function ChapterView({
   chapter,
   onNextChapter,
-  miniPdfOpen,
-  onToggleMiniPdf,
+  activePdfId,
+  onTogglePdf,
   onTriggerImageUpload,
   onSculptPhotoUrl,
   onPlayClick,
@@ -154,10 +156,12 @@ export function ChapterView({
   }
 
   if (chapter === 'ventures') {
+    const yearsSince1994 = new Date().getFullYear() - 1994;
     return (
       <div key="ventures" className="bk-chapter-enter max-w-[680px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
-          Thirty-three years building digital consultancies and products defining the future of brand.
+          {yearsSince1994} years building digital consultancies and products defining the future of
+          brand.
         </h2>
 
         <div className="mt-2.5 sm:mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -304,59 +308,109 @@ export function ChapterView({
   }
 
   if (chapter === 'fragments') {
+    const miniPdfOpen = activePdfId === UNLOCK_MINI_FRAGMENT.id;
     return (
       <div key="fragments" className="bk-chapter-enter max-w-[560px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
-          The post-creative world asks for human ingenuity.
+          The post-creative world begs for human ingenuity.
         </h2>
 
         <p className="mt-2.5 sm:mt-3 mb-0 text-[0.88rem] sm:text-[0.95rem] leading-[1.48] text-[var(--muted)] max-w-[50ch]">
           AI can give you thousands of answers, but still requires human imagination to guide it.
-          Perspectives, case studies, and field decks on story, brand, and creative velocity.
+          Perspectives, dispatches, and field decks on story, brand, and creative velocity.
         </p>
 
         <ul
           data-ui-interactive="true"
           className="mt-3.5 sm:mt-5 m-0 p-0 list-none border-t border-[var(--hairline)]"
         >
-          {FRAGMENTS.map((item) => (
-            <li key={item.id} className="border-b border-[var(--hairline)]">
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group w-full text-left py-2 sm:py-3 px-1.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-6 text-inherit no-underline hover:bg-white/4 transition-colors"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
-                      {item.title}
-                    </span>
-                    <ArrowUpRight
-                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--dim)] group-hover:text-[var(--accent)] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                      aria-hidden="true"
-                    />
+          {FRAGMENTS.map((item) => {
+            const isPdfOpen = activePdfId === item.id;
+            if (item.embedInPagePdf) {
+              return (
+                <li key={item.id} className="border-b border-[var(--hairline)]">
+                  <button
+                    type="button"
+                    onClick={() => onTogglePdf(item)}
+                    aria-expanded={isPdfOpen}
+                    className={`group w-full text-left border-0 py-2 sm:py-3 px-1.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-6 text-inherit transition-colors cursor-pointer ${
+                      isPdfOpen ? 'bg-[var(--accent-soft)]' : 'bg-transparent hover:bg-white/4'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] transition-colors ${
+                            isPdfOpen
+                              ? 'text-[var(--accent)]'
+                              : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
+                          }`}
+                        >
+                          {item.title}
+                        </span>
+                        <FileText
+                          className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                            isPdfOpen
+                              ? 'text-[var(--accent)]'
+                              : 'text-[var(--dim)] group-hover:text-[var(--accent)]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch]">
+                        {item.topic}
+                      </p>
+                    </div>
+                    <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0.5 shrink-0 text-[11px] text-[var(--dim)]">
+                      <span className="font-medium text-[var(--gold)]">{item.location}</span>
+                      <span className="font-medium whitespace-nowrap">
+                        {renderMixedDate(item.date)} · {item.format}
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              );
+            }
+
+            return (
+              <li key={item.id} className="border-b border-[var(--hairline)]">
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group w-full text-left py-2 sm:py-3 px-1.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-6 text-inherit no-underline hover:bg-white/4 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                        {item.title}
+                      </span>
+                      <ArrowUpRight
+                        className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--dim)] group-hover:text-[var(--accent)] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch]">
+                      {item.topic}
+                    </p>
                   </div>
-                  <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch]">
-                    {item.topic}
-                  </p>
-                </div>
-                <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0.5 shrink-0 text-[11px] text-[var(--dim)]">
-                  <span className="font-medium text-[var(--gold)]">{item.location}</span>
-                  <span className="font-medium whitespace-nowrap">
-                    {renderMixedDate(item.date)} · {item.format}
-                  </span>
-                </div>
-              </a>
-            </li>
-          ))}
+                  <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0.5 shrink-0 text-[11px] text-[var(--dim)]">
+                    <span className="font-medium text-[var(--gold)]">{item.location}</span>
+                    <span className="font-medium whitespace-nowrap">
+                      {renderMixedDate(item.date)} · {item.format}
+                    </span>
+                  </div>
+                </a>
+              </li>
+            );
+          })}
         </ul>
 
         <div className="mt-3.5 sm:mt-4 flex items-center gap-4">
           <button
             type="button"
             data-ui-interactive="true"
-            onClick={onToggleMiniPdf}
+            onClick={() => onTogglePdf(UNLOCK_MINI_FRAGMENT)}
             aria-expanded={miniPdfOpen}
             className={`inline-flex items-center gap-2 rounded-full transition-all cursor-pointer border text-xs sm:text-sm font-semibold ${
               miniPdfOpen
@@ -523,6 +577,7 @@ export function ChapterView({
                         <img
                           src={slide.imageSrc}
                           alt={slide.title}
+                          style={{ objectPosition: slide.focalPoint ?? '50% 50%' }}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                         />
                       </button>
@@ -554,7 +609,7 @@ export function ChapterView({
 
                     <div className="px-3.5 sm:px-5 pt-2.5 pb-3.5 sm:pb-4 flex flex-col gap-2">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 overflow-x-auto">
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1 min-w-0 bk-scroll-pane">
                           {slides.map((s, idx) => {
                             const isCurrent = idx === safeIdx;
                             return (
@@ -576,6 +631,7 @@ export function ChapterView({
                                 <img
                                   src={s.imageSrc}
                                   alt=""
+                                  style={{ objectPosition: s.focalPoint ?? '50% 50%' }}
                                   className="w-full h-full object-cover block"
                                 />
                               </button>
@@ -602,7 +658,7 @@ export function ChapterView({
                         </h3>
                       </div>
 
-                      <p className="m-0 text-[0.8rem] sm:text-[0.86rem] leading-[1.46] text-[var(--ink)]/84 line-clamp-3">
+                      <p className="m-0 min-h-[3.75rem] text-[0.8rem] sm:text-[0.86rem] leading-[1.46] text-[var(--ink)]/84 line-clamp-3">
                         {slide.caption}
                       </p>
                     </div>
@@ -660,7 +716,7 @@ export function ChapterView({
   return (
     <div key="connect" className="bk-chapter-enter max-w-[580px]">
       <h2 className={SECTION_HEADLINE_CLASS}>
-        Let’s build something worth remembering.
+        Let’s build something worthy of a memory.
       </h2>
 
       <p className="mt-3.5 sm:mt-4 mb-0 text-[0.96rem] sm:text-[1.02rem] leading-[1.55] text-[var(--muted)] max-w-[48ch]">

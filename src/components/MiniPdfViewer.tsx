@@ -9,15 +9,17 @@ GlobalWorkerOptions.workerSrc = new URL(
 
 interface MiniPdfViewerProps {
   src: string;
+  title?: string;
   onClose: () => void;
   onFlipPage?: () => void;
 }
 
 /**
  * Minimal, zero-scroll embedded PDF mini-viewer with strictly left/right page navigation
- * and a clean close button — zero scrollbars, zero browser PDF toolbar chrome.
+ * and a clean close button — automatically adapts its frame aspect ratio to square or
+ * widescreen PDF decks so pages render edge-to-edge without scrollbars or browser chrome.
  */
-export function MiniPdfViewer({ src, onClose, onFlipPage }: MiniPdfViewerProps) {
+export function MiniPdfViewer({ src, title, onClose, onFlipPage }: MiniPdfViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
@@ -25,13 +27,16 @@ export function MiniPdfViewer({ src, onClose, onFlipPage }: MiniPdfViewerProps) 
 
   const [pageNum, setPageNum] = useState<number>(1);
   const [numPages, setNumPages] = useState<number>(0);
+  const [pageAspect, setPageAspect] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(true);
   const [resizeTick, setResizeTick] = useState<number>(0);
 
-  // Load PDF document once
+  // Load PDF document once per src
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setPageNum(1);
+    setNumPages(0);
     const loadingTask = getDocument({
       url: src,
       wasmUrl: '/assets/pdfjs/wasm/',
@@ -40,9 +45,21 @@ export function MiniPdfViewer({ src, onClose, onFlipPage }: MiniPdfViewerProps) 
       standardFontDataUrl: '/assets/pdfjs/standard_fonts/',
     });
     loadingTask.promise
-      .then((doc) => {
+      .then(async (doc) => {
         if (cancelled) return;
         pdfRef.current = doc;
+        try {
+          const firstPage = await doc.getPage(1);
+          if (!cancelled) {
+            const vp = firstPage.getViewport({ scale: 1 });
+            if (vp.width > 0 && vp.height > 0) {
+              setPageAspect(vp.width / vp.height);
+            }
+          }
+        } catch {
+          /* Keep default aspect ratio */
+        }
+        if (cancelled) return;
         setNumPages(doc.numPages);
         setPageNum(1);
         setLoading(false);
@@ -82,7 +99,7 @@ export function MiniPdfViewer({ src, onClose, onFlipPage }: MiniPdfViewerProps) 
       if (cancelled) return;
       const baseVp = page.getViewport({ scale: 1 });
       const availW = Math.max(180, box.clientWidth);
-      const availH = Math.max(180, box.clientHeight);
+      const availH = Math.max(140, box.clientHeight);
       const fitScale = Math.min(availW / baseVp.width, availH / baseVp.height);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const renderVp = page.getViewport({ scale: fitScale * dpr });
@@ -106,7 +123,7 @@ export function MiniPdfViewer({ src, onClose, onFlipPage }: MiniPdfViewerProps) 
       cancelled = true;
       renderTaskRef.current?.cancel();
     };
-  }, [pageNum, numPages, resizeTick]);
+  }, [pageNum, numPages, pageAspect, resizeTick]);
 
   const goPrev = useCallback(() => {
     setPageNum((p) => {
@@ -143,14 +160,18 @@ export function MiniPdfViewer({ src, onClose, onFlipPage }: MiniPdfViewerProps) 
 
   const canPrev = pageNum > 1;
   const canNext = numPages > 0 && pageNum < numPages;
+  const isWideDeck = pageAspect > 1.2;
 
   return (
     <aside
       role="dialog"
-      aria-label="Unlock Mini PDF viewer"
+      aria-label={title ? `${title} PDF viewer` : 'PDF viewer'}
       data-ui-interactive="true"
       data-mini-pdf-viewer="true"
-      className="fixed z-40 left-4 right-4 top-1/2 -translate-y-1/2 aspect-square max-h-[calc(100vh-164px)] md:left-auto md:right-8 lg:right-12 md:w-[min(520px,43vw)] rounded-2xl overflow-hidden bg-[#070a09]/92 backdrop-blur-xl border border-white/12 shadow-[0_28px_80px_rgba(0,0,0,0.72)] flex items-center justify-center select-none"
+      style={{ aspectRatio: String(pageAspect) }}
+      className={`fixed z-40 left-4 right-4 top-1/2 -translate-y-1/2 max-h-[calc(100dvh-156px)] md:left-auto md:right-8 lg:right-12 rounded-2xl overflow-hidden bg-[#070a09]/92 backdrop-blur-xl border border-white/12 shadow-[0_28px_80px_rgba(0,0,0,0.72)] flex items-center justify-center select-none ${
+        isWideDeck ? 'md:w-[min(640px,46vw)]' : 'md:w-[min(520px,43vw)]'
+      }`}
     >
       <div
         ref={containerRef}

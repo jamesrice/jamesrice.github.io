@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AmbientAudioEngine } from './audio/ambientAudio';
 import { ChapterView } from './components/ChapterView';
 import { MiniPdfViewer } from './components/MiniPdfViewer';
-import { CHAPTERS, UNLOCK_MINI_FRAGMENT } from './data/cv';
+import { CHAPTERS, UNLOCK_MINI_FRAGMENT, type FragmentEntry } from './data/cv';
 import {
   createBacklandsStage,
   type BacklandsStageController,
@@ -42,8 +42,8 @@ export function App() {
   const [inspectMode, setInspectMode] = useState<boolean>(false);
   const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
   const [dragOverMedia, setDragOverMedia] = useState<boolean>(false);
-  const [miniPdfOpen, setMiniPdfOpen] = useState<boolean>(() =>
-    new URLSearchParams(window.location.search).has('miniPdf')
+  const [activePdf, setActivePdf] = useState<FragmentEntry | null>(() =>
+    new URLSearchParams(window.location.search).has('miniPdf') ? UNLOCK_MINI_FRAGMENT : null
   );
   const [toast, setToast] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<StageTelemetry>({
@@ -64,7 +64,7 @@ export function App() {
     const wrapped = ((nextIdx % CHAPTERS.length) + CHAPTERS.length) % CHAPTERS.length;
     setChapterIndex(wrapped);
     if (CHAPTERS[wrapped]?.id !== 'fragments') {
-      setMiniPdfOpen(false);
+      setActivePdf(null);
     }
     if (CHAPTERS[wrapped]?.id !== 'lab') {
       setDragOverMedia(false);
@@ -131,8 +131,8 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
-        if (miniPdfOpen) {
-          setMiniPdfOpen(false);
+        if (activePdf) {
+          setActivePdf(null);
           return;
         }
         if (inspectMode) {
@@ -157,7 +157,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [miniPdfOpen, chapterIndex, goToChapter, inspectMode]);
+  }, [activePdf, chapterIndex, goToChapter, inspectMode]);
 
   // Wheel / trackpad spatial chapter stepping (yields when scrolling inside embedded PDF mini-viewer)
   useEffect(() => {
@@ -356,15 +356,15 @@ export function App() {
           </div>
         </header>
 
-        {/* Bounded Middle Living CV Stage — anchors lower-left when room permits, glides cleanly inside bounds on short/folded viewports */}
+        {/* Top-Anchored Bounded Living CV Stage — titles stay locked at the exact same vertical position across all sub-tabs */}
         <main
-          className={`flex-1 min-h-0 flex flex-col justify-end px-4 sm:px-10 lg:px-14 py-1 sm:py-3 overflow-hidden pointer-events-none transition-all duration-500 ${
+          className={`bk-stage-main flex-1 min-h-0 flex flex-col justify-start px-4 sm:px-10 lg:px-14 pb-2 overflow-hidden pointer-events-none transition-all duration-500 ${
             inspectMode ? 'opacity-0 translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0'
           }`}
         >
           <div
             ref={mainScrollRef}
-            className="w-full max-w-[680px] max-h-full overflow-y-auto overscroll-contain bk-scroll-pane pointer-events-auto select-text pr-1 pb-1"
+            className="w-full max-w-[680px] max-h-full overflow-y-auto overscroll-contain bk-scroll-pane pointer-events-auto select-text pr-1 pb-2"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('button, a')) {
                 audioRef.current?.playClick();
@@ -374,9 +374,9 @@ export function App() {
             <ChapterView
               chapter={currentChapter.id}
               onNextChapter={() => goToChapter(chapterIndex + 1)}
-              miniPdfOpen={miniPdfOpen}
-              onToggleMiniPdf={() => {
-                setMiniPdfOpen((open) => !open);
+              activePdfId={activePdf?.id ?? null}
+              onTogglePdf={(fragment) => {
+                setActivePdf((curr) => (curr?.id === fragment.id ? null : fragment));
               }}
               onTriggerImageUpload={() => fileInputRef.current?.click()}
               onSculptPhotoUrl={(url, title) => void handleSculptPhotoUrl(url, title)}
@@ -440,13 +440,14 @@ export function App() {
         </footer>
       </div>
 
-      {/* Custom Zero-Scroll Embedded Mini-Viewer for Unlock Mini (PDF) — Left/Right navigation only */}
-      {miniPdfOpen && !inspectMode && (
+      {/* Custom Zero-Scroll Embedded In-Page PDF Viewer (Unlock Mini + Embedded Field Decks for PWA / Home Screen navigation) */}
+      {activePdf && !inspectMode && (
         <MiniPdfViewer
-          src={UNLOCK_MINI_FRAGMENT.href}
+          src={activePdf.href}
+          title={activePdf.title}
           onClose={() => {
             audioRef.current?.playClick();
-            setMiniPdfOpen(false);
+            setActivePdf(null);
           }}
           onFlipPage={() => audioRef.current?.playClick()}
         />

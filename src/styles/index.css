@@ -130,7 +130,15 @@ a {
   border-radius: 999px;
 }
 
+/* Consistent top-anchored section title offset: zero vertical shift across sub-tabs or variable copy lengths */
+.bk-stage-main {
+  padding-top: clamp(1rem, 6.5dvh, 4rem);
+}
+
 @media (max-aspect-ratio: 11/10), (max-width: 739px) {
+  .bk-stage-main {
+    padding-top: clamp(0.75rem, 15dvh, 6.5rem);
+  }
   .bk-readability-veil {
     background: linear-gradient(
       180deg,
@@ -145,6 +153,9 @@ a {
 
 /* Compact vertical rhythm on short landscape foldables & small height viewports (<= 660px tall) */
 @media (max-height: 660px) {
+  .bk-stage-main {
+    padding-top: 0.45rem !important;
+  }
   .bk-compact-pad {
     padding-top: 0.45rem !important;
     padding-bottom: 0.45rem !important;
