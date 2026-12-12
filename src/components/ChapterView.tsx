@@ -307,7 +307,7 @@ export function ChapterView({
     return (
       <div key="fragments" className="bk-chapter-enter max-w-[560px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
-          Imagination for a post-creative world.
+          The post-creative world asks for human ingenuity.
         </h2>
 
         <p className="mt-2.5 sm:mt-3 mb-0 text-[0.88rem] sm:text-[0.95rem] leading-[1.48] text-[var(--muted)] max-w-[50ch]">
