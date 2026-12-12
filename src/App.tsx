@@ -35,6 +35,7 @@ export function App() {
   const stageCtrlRef = useRef<BacklandsStageController | null>(null);
   const audioRef = useRef<AmbientAudioEngine | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const wheelLockRef = useRef<number>(0);
 
   const [chapterIndex, setChapterIndex] = useState<number>(getInitialChapterIndex);
@@ -64,6 +65,9 @@ export function App() {
     setChapterIndex(wrapped);
     if (CHAPTERS[wrapped]?.id !== 'fragments') {
       setMiniPdfOpen(false);
+    }
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
     }
     stageCtrlRef.current?.setChapter(wrapped);
     audioRef.current?.chimeChapter(wrapped);
@@ -222,7 +226,7 @@ export function App() {
 
   return (
     <div
-      className="relative w-full h-full overflow-hidden select-none"
+      className="relative w-full h-[100dvh] overflow-hidden select-none flex flex-col"
       onDragOver={(e) => {
         e.preventDefault();
         setDragOverMedia(true);
@@ -272,159 +276,163 @@ export function App() {
         aria-hidden="true"
       />
 
-      {/* Minimal Unboxed Top Bar */}
-      <header className="fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-6 sm:px-11 pt-6 sm:pt-7 pointer-events-none">
-        <button
-          type="button"
-          data-ui-interactive="true"
-          onClick={() => {
-            audioRef.current?.playClick();
-            setInspectMode(false);
-            goToChapter(0);
-          }}
-          className="pointer-events-auto inline-flex items-center gap-3 bg-transparent border-0 p-0 text-left cursor-pointer group"
-          aria-label="James Rice — Backlands home"
-        >
-          <span
-            className="w-2 h-2 rounded-full bg-[var(--accent)] transition-transform group-hover:scale-125"
-            aria-hidden="true"
-          />
-          <span className="text-[12.5px] sm:text-[13px] font-extrabold tracking-[0.2em] text-[var(--ink)] uppercase">
-            JAMES RICE - BACKLANDS
-          </span>
-        </button>
-
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-3.5">
-          <span className="hidden md:inline text-[11px] font-semibold text-[var(--ink)]/78 tracking-[0.06em] max-w-[180px] truncate">
-            {telemetry.customSplatName ?? currentChapter.relicName}
-          </span>
-
+      {/* Safe 3-Zone Flex Shell: Header -> Bounded Narrative Stage -> Dock (mathematically zero header/dock overlap!) */}
+      <div className="relative z-20 flex flex-col w-full h-full pointer-events-none">
+        {/* Minimal Unboxed Top Bar */}
+        <header className="bk-compact-header shrink-0 flex items-center justify-between gap-2 px-4 sm:px-10 lg:px-11 pt-[max(0.9rem,env(safe-area-inset-top))] sm:pt-6 pb-2 pointer-events-none">
           <button
             type="button"
             data-ui-interactive="true"
             onClick={() => {
               audioRef.current?.playClick();
-              setInspectMode((v) => !v);
+              setInspectMode(false);
+              goToChapter(0);
             }}
-            aria-pressed={inspectMode}
-            title={inspectMode ? 'Show living CV overlay (Esc)' : 'Inspect 3D world fullscreen (I)'}
-            className={`inline-flex items-center justify-center gap-1.5 min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:px-2.5 sm:py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border-0 ${
-              inspectMode
-                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                : 'bg-transparent text-[var(--ink)]/80 hover:text-[var(--ink)]'
-            }`}
+            className="pointer-events-auto inline-flex items-center gap-2.5 sm:gap-3 bg-transparent border-0 p-0 text-left cursor-pointer group min-w-0"
+            aria-label="James Rice — Backlands home"
           >
-            {inspectMode ? (
-              <EyeOff className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-            ) : (
-              <Eye className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">{inspectMode ? 'Exit Inspect' : 'Inspect'}</span>
+            <span
+              className="w-2 h-2 rounded-full bg-[var(--accent)] transition-transform group-hover:scale-125 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="text-[11.5px] sm:text-[13px] font-extrabold tracking-[0.18em] sm:tracking-[0.2em] text-[var(--ink)] uppercase truncate">
+              JAMES RICE - BACKLANDS
+            </span>
           </button>
 
-          <button
-            type="button"
+          <div className="pointer-events-auto flex items-center gap-1 sm:gap-3.5 shrink-0">
+            <span className="hidden lg:inline text-[11px] font-semibold text-[var(--ink)]/78 tracking-[0.06em] max-w-[180px] truncate">
+              {telemetry.customSplatName ?? currentChapter.relicName}
+            </span>
+
+            <button
+              type="button"
+              data-ui-interactive="true"
+              onClick={() => {
+                audioRef.current?.playClick();
+                setInspectMode((v) => !v);
+              }}
+              aria-pressed={inspectMode}
+              title={inspectMode ? 'Show living CV overlay (Esc)' : 'Inspect 3D world fullscreen (I)'}
+              className={`inline-flex items-center justify-center gap-1.5 min-w-9 min-h-9 sm:min-w-0 sm:min-h-0 sm:px-2.5 sm:py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border-0 ${
+                inspectMode
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                  : 'bg-transparent text-[var(--ink)]/80 hover:text-[var(--ink)]'
+              }`}
+            >
+              {inspectMode ? (
+                <EyeOff className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">{inspectMode ? 'Exit Inspect' : 'Inspect'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-ui-interactive="true"
+              onClick={handleToggleAudio}
+              aria-pressed={audioEnabled}
+              aria-label={audioEnabled ? 'Mute sound' : 'Enable sound'}
+              title={audioEnabled ? 'Sound On' : 'Sound Muted'}
+              className={`inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-full transition-colors cursor-pointer border-0 ${
+                audioEnabled
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                  : 'bg-transparent text-[var(--ink)]/80 hover:text-[var(--ink)]'
+              }`}
+            >
+              {audioEnabled ? (
+                <Volume2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              ) : (
+                <VolumeX className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Bounded Middle Living CV Stage — anchors lower-left when room permits, glides cleanly inside bounds on short/folded viewports */}
+        <main
+          className={`flex-1 min-h-0 flex flex-col justify-end px-4 sm:px-10 lg:px-14 py-1 sm:py-3 overflow-hidden pointer-events-none transition-all duration-500 ${
+            inspectMode ? 'opacity-0 translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0'
+          }`}
+        >
+          <div
+            ref={mainScrollRef}
+            className="w-full max-w-[680px] max-h-full overflow-y-auto overscroll-contain bk-scroll-pane pointer-events-auto select-text pr-1 pb-1"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('button, a')) {
+                audioRef.current?.playClick();
+              }
+            }}
+          >
+            <ChapterView
+              chapter={currentChapter.id}
+              onNextChapter={() => goToChapter(chapterIndex + 1)}
+              miniPdfOpen={miniPdfOpen}
+              onToggleMiniPdf={() => {
+                setMiniPdfOpen((open) => !open);
+              }}
+              onTriggerImageUpload={() => fileInputRef.current?.click()}
+              onSculptPhotoUrl={(url, title) => void handleSculptPhotoUrl(url, title)}
+              onPlayClick={() => audioRef.current?.playClick()}
+              customSceneName={telemetry.customSplatName}
+              onResetScene={() => {
+                stageCtrlRef.current?.resetSplat();
+                showToast(`Restored ${currentChapter.relicName}`);
+              }}
+            />
+          </div>
+        </main>
+
+        {/* Frosted Glass Horizon Navigation Dock */}
+        <footer className="bk-compact-footer shrink-0 flex justify-center px-2 sm:px-4 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:pb-6 pointer-events-none">
+          <nav
             data-ui-interactive="true"
-            onClick={handleToggleAudio}
-            aria-pressed={audioEnabled}
-            aria-label={audioEnabled ? 'Mute sound' : 'Enable sound'}
-            title={audioEnabled ? 'Sound On' : 'Sound Muted'}
-            className={`inline-flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-full transition-colors cursor-pointer border-0 ${
-              audioEnabled
-                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                : 'bg-transparent text-[var(--ink)]/80 hover:text-[var(--ink)]'
-            }`}
+            aria-label="Living CV chapters"
+            className="bk-glass pointer-events-auto inline-flex items-center gap-0 sm:gap-1 p-1 sm:p-1.5 rounded-full max-w-full overflow-x-auto"
           >
-            {audioEnabled ? (
-              <Volume2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-            ) : (
-              <VolumeX className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={() => goToChapter(chapterIndex - 1)}
+              aria-label="Previous chapter"
+              className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-transparent border-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 transition-colors cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
 
-      {/* Main Unboxed Living CV Narrative Stage */}
-      <main
-        className={`fixed inset-0 z-20 flex items-end px-5 sm:px-11 lg:px-14 pb-20 sm:pb-28 lg:pb-28 pt-16 sm:pt-24 pointer-events-none transition-all duration-500 ${
-          inspectMode ? 'opacity-0 translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0'
-        }`}
-      >
-        <div
-          className="w-full max-w-[700px] pointer-events-auto select-text"
-          onClick={(e) => {
-            if ((e.target as HTMLElement).closest('button, a')) {
-              audioRef.current?.playClick();
-            }
-          }}
-        >
-          <ChapterView
-            chapter={currentChapter.id}
-            onNextChapter={() => goToChapter(chapterIndex + 1)}
-            miniPdfOpen={miniPdfOpen}
-            onToggleMiniPdf={() => {
-              setMiniPdfOpen((open) => !open);
-            }}
-            onTriggerImageUpload={() => fileInputRef.current?.click()}
-            onSculptPhotoUrl={(url, title) => void handleSculptPhotoUrl(url, title)}
-            onPlayClick={() => audioRef.current?.playClick()}
-            customSceneName={telemetry.customSplatName}
-            onResetScene={() => {
-              stageCtrlRef.current?.resetSplat();
-              showToast(`Restored ${currentChapter.relicName}`);
-            }}
-          />
-        </div>
-      </main>
+            {CHAPTERS.map((ch, idx) => {
+              const active = idx === chapterIndex;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => {
+                    setInspectMode(false);
+                    goToChapter(idx);
+                  }}
+                  aria-current={active ? 'page' : undefined}
+                  className={`px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10.5px] sm:text-[13px] whitespace-nowrap transition-all border-0 cursor-pointer shrink-0 ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
+                      : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 font-medium'
+                  }`}
+                >
+                  {ch.navLabel}
+                </button>
+              );
+            })}
 
-      {/* Frosted Glass Horizon Navigation Dock (6 spaces fitting cleanly on desktop & 390px mobile) */}
-      <footer className="fixed bottom-5 sm:bottom-7 left-0 right-0 z-30 flex justify-center px-2.5 sm:px-4 pointer-events-none">
-        <nav
-          data-ui-interactive="true"
-          aria-label="Living CV chapters"
-          className="bk-glass pointer-events-auto inline-flex items-center gap-0 sm:gap-1 p-1 sm:p-1.5 rounded-full max-w-full"
-        >
-          <button
-            type="button"
-            onClick={() => goToChapter(chapterIndex - 1)}
-            aria-label="Previous chapter"
-            className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-transparent border-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-          </button>
-
-          {CHAPTERS.map((ch, idx) => {
-            const active = idx === chapterIndex;
-            return (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => {
-                  setInspectMode(false);
-                  goToChapter(idx);
-                }}
-                aria-current={active ? 'page' : undefined}
-                className={`px-2 sm:px-3.5 py-2 rounded-full text-[10.5px] sm:text-[13px] whitespace-nowrap transition-all border-0 cursor-pointer ${
-                  active
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
-                    : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 font-medium'
-                }`}
-              >
-                {ch.navLabel}
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => goToChapter(chapterIndex + 1)}
-            aria-label="Next chapter"
-            className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-transparent border-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 transition-colors cursor-pointer"
-          >
-            <ChevronRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </nav>
-      </footer>
+            <button
+              type="button"
+              onClick={() => goToChapter(chapterIndex + 1)}
+              aria-label="Next chapter"
+              className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-transparent border-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 transition-colors cursor-pointer shrink-0"
+            >
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </nav>
+        </footer>
+      </div>
 
       {/* Custom Zero-Scroll Embedded Mini-Viewer for Unlock Mini (PDF) — Left/Right navigation only */}
       {miniPdfOpen && !inspectMode && (

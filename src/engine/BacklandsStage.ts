@@ -417,7 +417,10 @@ export async function createBacklandsStage(options: {
   scene.environment = envTex;
   scene.environmentIntensity = 0.95;
 
-  const initIsMobile = (container.clientWidth || window.innerWidth) < 900;
+  const isStackedViewport = (w: number, h: number) => w < 740 || w / Math.max(1, h) < 1.12;
+  const initW = container.clientWidth || window.innerWidth;
+  const initH = Math.max(1, container.clientHeight || window.innerHeight);
+  const initIsMobile = isStackedViewport(initW, initH);
 
   const camera = new THREE.PerspectiveCamera(
     36,
@@ -595,16 +598,27 @@ export async function createBacklandsStage(options: {
   window.addEventListener('pointerup', onPointerUp, { passive: true });
   document.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
+  let lastW = initW;
+  let lastH = initH;
+  let lastDpr = maxDpr;
   const onResize = () => {
-    const w = container.clientWidth || window.innerWidth;
-    const h = Math.max(1, container.clientHeight || window.innerHeight);
+    const w = Math.max(1, Math.round(container.clientWidth || window.innerWidth));
+    const h = Math.max(1, Math.round(container.clientHeight || window.innerHeight));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (w === lastW && h === lastH && dpr === lastDpr) return;
+    lastW = w;
+    lastH = h;
+    lastDpr = dpr;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     gradientStage.fitToCamera();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(dpr);
     renderer.setSize(w, h);
   };
   window.addEventListener('resize', onResize);
+  window.visualViewport?.addEventListener('resize', onResize);
+  const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+  resizeObserver?.observe(container);
 
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const lookTarget = new THREE.Vector3(
@@ -642,7 +656,10 @@ export async function createBacklandsStage(options: {
     pointerSmooth.x += (pointerNdc.x - pointerSmooth.x) * ease;
     pointerSmooth.y += (pointerNdc.y - pointerSmooth.y) * ease;
 
-    const isMobile = window.innerWidth < 900;
+    const vpW = container.clientWidth || window.innerWidth;
+    const vpH = Math.max(1, container.clientHeight || window.innerHeight);
+    const isMobile = isStackedViewport(vpW, vpH);
+    const isCompactLandscape = !isMobile && (vpW < 1100 || vpH < 680);
     const preset = SPACE_PRESETS[currentChapter] ?? SPACE_PRESETS[0];
     const lightEase = 1 - Math.exp(-dt * 3.4);
     keyLight.color.lerp(preset.key, lightEase);
@@ -677,22 +694,46 @@ export async function createBacklandsStage(options: {
     orbitYaw += (orbitYawTarget - orbitYaw) * ease;
     orbitPitch += (orbitPitchTarget - orbitPitch) * ease;
 
-    const targetScale = isMobile && !inspectMode ? 0.56 : 1.0;
+    const targetScale = inspectMode
+      ? 1.0
+      : isMobile
+        ? vpW >= 540
+          ? 0.66
+          : 0.56
+        : isCompactLandscape
+          ? 0.82
+          : 1.0;
     stageGroup.scale.x += (targetScale - stageGroup.scale.x) * ease;
     stageGroup.scale.y += (targetScale - stageGroup.scale.y) * ease;
     stageGroup.scale.z += (targetScale - stageGroup.scale.z) * ease;
 
-    const targetCamX = inspectMode ? 0 : isMobile ? 0 : preset.cam.x;
-    const targetCamY = inspectMode ? 0.15 : isMobile ? -2.35 : preset.cam.y;
-    const targetCamZ = inspectMode ? 6.0 : isMobile ? 10.6 : preset.cam.z;
+    const targetCamX = inspectMode
+      ? 0
+      : isMobile
+        ? vpW >= 540
+          ? -0.85
+          : 0
+        : isCompactLandscape
+          ? preset.cam.x * 1.14
+          : preset.cam.x;
+    const targetCamY = inspectMode ? 0.15 : isMobile ? (vpW >= 540 ? -1.8 : -2.15) : preset.cam.y;
+    const targetCamZ = inspectMode ? 6.0 : isMobile ? (vpW >= 540 ? 9.8 : 10.6) : preset.cam.z;
 
     const camEase = 1 - Math.exp(-dt * 3.2);
     camera.position.x += (targetCamX + pointerSmooth.x * 0.36 - camera.position.x) * camEase;
     camera.position.y += (targetCamY + pointerSmooth.y * 0.24 - camera.position.y) * camEase;
     camera.position.z += (targetCamZ - camera.position.z) * camEase;
 
-    const targetLookX = inspectMode ? 0 : isMobile ? 0 : preset.cam.lookX;
-    const targetLookY = inspectMode ? 0 : isMobile ? -2.15 : preset.cam.lookY;
+    const targetLookX = inspectMode
+      ? 0
+      : isMobile
+        ? vpW >= 540
+          ? -0.7
+          : 0
+        : isCompactLandscape
+          ? preset.cam.lookX * 1.14
+          : preset.cam.lookX;
+    const targetLookY = inspectMode ? 0 : isMobile ? (vpW >= 540 ? -1.65 : -2.0) : preset.cam.lookY;
     lookTarget.x += (targetLookX - lookTarget.x) * camEase;
     lookTarget.y += (targetLookY - lookTarget.y) * camEase;
     camera.lookAt(lookTarget);
@@ -772,6 +813,8 @@ export async function createBacklandsStage(options: {
       window.removeEventListener('pointerup', onPointerUp);
       document.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
+      resizeObserver?.disconnect();
       post.dispose();
       gradientStage.dispose();
       livingWorlds.dispose();

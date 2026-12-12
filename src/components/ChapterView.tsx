@@ -34,9 +34,9 @@ interface ChapterViewProps {
   onResetScene: () => void;
 }
 
-/** Shared display headline scale across all 6 spaces for strict typographic unity. */
+/** Shared display headline scale across all 6 spaces — width- AND height-aware for folded & landscape screens. */
 const SECTION_HEADLINE_CLASS =
-  'm-0 text-[clamp(1.75rem,3.9vw,3.15rem)] font-extrabold leading-[1.03] tracking-[-0.036em] text-[var(--ink)] [text-wrap:balance]';
+  'm-0 text-[clamp(1.38rem,min(3.8vw,5.2dvh),3.1rem)] font-extrabold leading-[1.03] tracking-[-0.036em] text-[var(--ink)] [text-wrap:balance]';
 
 /** Render numeric tokens in tabular JetBrains Mono while keeping surrounding words in Plus Jakarta Sans. */
 function renderMixedDate(text: string) {
@@ -272,7 +272,7 @@ export function ChapterView({
 
           <div
             role="tabpanel"
-            className="bk-glass-quiet rounded-2xl p-3.5 sm:p-5 flex flex-col gap-2 sm:gap-3 min-h-[150px] sm:min-h-[236px]"
+            className="bk-glass-quiet rounded-2xl p-3.5 sm:p-4 lg:p-5 flex flex-col gap-2 lg:gap-3 min-h-[140px] lg:min-h-[232px]"
           >
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="m-0 text-base sm:text-xl font-extrabold tracking-[-0.02em] text-[var(--ink)]">
@@ -501,7 +501,7 @@ export function ChapterView({
 
           <div
             role="tabpanel"
-            className="bk-glass-quiet rounded-2xl overflow-hidden flex flex-col min-h-[146px] sm:min-h-[246px]"
+            className="bk-glass-quiet rounded-2xl overflow-hidden flex flex-col min-h-[140px] lg:min-h-[240px]"
           >
             {activeLab.gallery && activeLab.gallery.length > 0 ? (
               (() => {
