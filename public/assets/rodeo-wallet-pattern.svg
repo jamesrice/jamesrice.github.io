@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 150" width="116mm" height="150mm" fill="none">
+  <title>Backlands Rodeo Wallet Pattern — James Rice</title>
+  <g stroke="#000000" stroke-width="1" stroke-linecap="square" stroke-linejoin="miter">
+    <!-- Outer body with center V-notch and angled bottom card pocket -->
+    <path d="M 8 69 L 8 0 L 41.5 0 L 61.5 18.5 L 82 0 L 115 0 L 115 149 L 95 149 L 62 118 L 62 96" />
+    <!-- Upper center slot divider -->
+    <path d="M 62 71 L 62 80" />
+    <!-- Left fold tab cutout -->
+    <path d="M 52 80 L 0 80 L 0 95" />
+  </g>
+</svg>

@@ -52,6 +52,9 @@ export interface LabArtifact {
   hrefLabel?: string;
   secondaryHref?: string;
   secondaryLabel?: string;
+  previewSrc?: string;
+  previewPosition?: string;
+  previewFit?: 'cover' | 'contain';
   gallery?: ReadonlyArray<LabGallerySlide>;
 }
 
@@ -60,9 +63,9 @@ export const CHAPTERS: ReadonlyArray<ChapterMeta> = [
     id: 'identity',
     indexLabel: '01',
     navLabel: 'Identity',
-    relicName: 'Luminous Nebula Bloom',
+    relicName: 'Cobalt Obsidian',
     fallbackGradient:
-      'radial-gradient(ellipse 60% 60% at 68% 48%, #341c0d 0%, #0f1a2e 48%, #050509 100%)',
+      'radial-gradient(ellipse 62% 62% at 68% 48%, #18243c 0%, #171c26 48%, #06080c 100%)',
   },
   {
     id: 'origin',
@@ -84,9 +87,9 @@ export const CHAPTERS: ReadonlyArray<ChapterMeta> = [
     id: 'ventures',
     indexLabel: '04',
     navLabel: 'Ventures',
-    relicName: 'Stippled Silk-Wave',
+    relicName: 'Symbiotic Flora',
     fallbackGradient:
-      'radial-gradient(ellipse 60% 60% at 68% 48%, #3a103a 0%, #12163b 48%, #050611 100%)',
+      'radial-gradient(ellipse 62% 62% at 68% 48%, #282f22 0%, #191c1b 50%, #070808 100%)',
   },
   {
     id: 'fragments',
@@ -107,8 +110,8 @@ export const CHAPTERS: ReadonlyArray<ChapterMeta> = [
 ];
 
 export const ORIGIN_PARAGRAPHS: ReadonlyArray<string> = [
-  'Born the summer Atari shipped Pong and raised on a farm in southern Idaho — where nothing waits for your feelings and a fence built crooked judges you for forty years. Without television, my education in brand came from business reply cards in magazines, Sharper Image and L.L.Bean catalogs, and an Apple /// computer running Zork between milking cows.',
-  'Since 1994, when a 14.4 modem screamed across a phone line in Boise, I have been immersed in digital craft. Six credits shy of a critical theory MFA at Boise State, the web browser Cello arrived; I founded Mediaphex (1994–1999) and then Wirestone (1999–2003), building a top-20 U.S. interactive firm later acquired by Accenture. Somewhere along the way I moved from maker to leader — building digital creative firms designed to work for the people who work for them.',
+  'Born the summer Atari shipped Pong and raised on a farm in southern Idaho — where nothing waits for your feelings and a fence built crooked judges you for forty years. Without television, my education in brand came from business reply cards in magazines, Sharper Image and L.L.Bean catalogs, and an Apple /// computer running Zork between milking cows and irrigating fields.',
+  'Since 1994, when a 14.4 modem screamed across a phone line in Boise, I have been immersed in digital craft. Six credits shy of a critical theory MFA at Boise State, the web browser Cello arrived; I founded Mediaphex and then Wirestone, building a top-20 U.S. interactive firm later acquired by Accenture. Somewhere along the way I moved from maker to leader — building digital creative firms designed to work for the people who work for them.',
   'The reigning posture of the AI era is the apology. The machines are not the threat — the threat is building the most powerful creative apparatus in history and using it to generate slightly faster mediocrity. Let Humans Reign is not a slogan; it is a demand that we stop auditioning for our own replacement. The console cowboy jacks in to steer, never to be controlled.',
 ];
 
@@ -337,7 +340,7 @@ const CORE_FRAGMENTS: ReadonlyArray<FragmentEntry> = [
       'Building resilient, experiential brands across emerging spatial and digital networks.',
     date: 'April 2022',
     location: 'Dubai, UAE',
-    href: 'https://bit.ly/10xfuturebrand',
+    href: 'https://docs.google.com/presentation/d/e/2PACX-1vQC9C3HeWy7i2bf1m9SLcHkeeRy5S9B9FBgo3y8SCTFdk_vxuQVJgfNAxMcald5TRBhuPjFIElMV9-D/pub?start=true&loop=true&delayms=10000&slide=id.p1',
     format: 'Deck',
   },
   {
@@ -378,8 +381,8 @@ export const UNLOCK_MINI_FRAGMENT: FragmentEntry = {
   format: 'PDF',
 };
 
-/** Lab -> Digital: Low Cortisol first, Cloud Audit second, Teardown third, then velocity tools. */
-export const LAB_DIGITAL: ReadonlyArray<LabArtifact> = [
+/** Lab -> Play (first tab): Low Cortisol & Cyberpunk Cards at top, followed by Generative Studies, Leathercraft, Dystopia NFT, and Facer. */
+export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
   {
     id: 'cortisol',
     shortTitle: 'Low Cortisol',
@@ -390,24 +393,8 @@ export const LAB_DIGITAL: ReadonlyArray<LabArtifact> = [
     hrefLabel: 'cortisol.backlands.com',
     secondaryHref: 'https://github.com/jamesrice/low-cortisol',
     secondaryLabel: 'GitHub',
-  },
-  {
-    id: 'cloud-audit',
-    shortTitle: 'Cloud Audit',
-    title: 'Cloud Marketplace Audit',
-    summary:
-      'Audits enterprise software presence across AWS, Microsoft Azure, and Google Cloud marketplaces — exposing pricing walls, cross-cloud gaps, and agentic procurement blockers.',
-    href: 'https://cloudaudit.fictiontribe.com',
-    hrefLabel: 'cloudaudit.fictiontribe.com',
-  },
-  {
-    id: 'teardown',
-    shortTitle: 'Teardown',
-    title: 'Teardown — AI Answer Engine Audit',
-    summary:
-      'Asks AI answer engines your buyers’ real questions to expose who gets cited, what narratives win, and where your brand disappears.',
-    href: 'https://teardown.fictiontribe.com',
-    hrefLabel: 'teardown.fictiontribe.com',
+    previewSrc: '/assets/img/lab/cortisol.jpg',
+    previewPosition: '50% 48%',
   },
   {
     id: 'cyberpunk-cards',
@@ -415,58 +402,11 @@ export const LAB_DIGITAL: ReadonlyArray<LabArtifact> = [
     title: 'Cyberpunk Trading Cards',
     summary:
       'Generate bespoke cyberpunk trading cards from your photo — complete with invented archetypes, cybernetic lore, and studio portraits.',
-    href: 'https://cyberpunk-trading-cards.pages.dev/',
-    hrefLabel: 'cyberpunk-trading-cards.pages.dev',
+    href: 'https://cyberpunk.backlands.com/',
+    hrefLabel: 'cyberpunk.backlands.com',
+    previewSrc: '/assets/img/lab/cyberpunk-cards.jpg',
+    previewPosition: '50% 42%',
   },
-  {
-    id: 'glyphforge',
-    shortTitle: 'Glyphforge',
-    title: 'Glyphforge — Icon System Explorer',
-    summary:
-      'Describe a business and generate a complete branded icon system — three style directions, an 18-mark set, live customization, and instant SVG + PNG downloads.',
-    href: 'https://glyphforge.fictiontribe.com',
-    hrefLabel: 'glyphforge.fictiontribe.com',
-  },
-  {
-    id: 'shotcaller',
-    shortTitle: 'Shotcaller',
-    title: 'Shotcaller — Ad Concepts, Cast Fast',
-    summary:
-      'Hand Shotcaller one sentence and it comes back moving: a :15 or :30 brand ad concept complete with Seedance and Veo video generation prompts.',
-    href: 'https://shotcaller.fictiontribe.com',
-    hrefLabel: 'shotcaller.fictiontribe.com',
-  },
-  {
-    id: 'shotvault',
-    shortTitle: 'ShotVault',
-    title: 'ShotVault — Camera Movement Reference',
-    summary:
-      'A field guide for directing camera movements with prompting — 46 shots, ready-to-run prompts, and a per-shot builder tailored around your subject.',
-    href: 'https://shotvault.fictiontribe.com',
-    hrefLabel: 'shotvault.fictiontribe.com',
-  },
-  {
-    id: 'imagology',
-    shortTitle: 'Imagology',
-    title: 'Imagology — Film Photography Prompt Builder',
-    summary:
-      'Visual prompting workbench built as a live example of custom, brand-controlled photographic image generation.',
-    href: 'https://imagology.fictiontribe.com',
-    hrefLabel: 'imagology.fictiontribe.com',
-  },
-  {
-    id: 'stitchbox',
-    shortTitle: 'StitchBox',
-    title: 'StitchBox — Design DNA & Style Synthesizer',
-    summary:
-      'Extract, organize, and synthesize website design DNA — instant visual deconstruction, style blending, and reusable design asset repositories.',
-    href: 'https://stitchbox.fictiontribe.com',
-    hrefLabel: 'stitchbox.fictiontribe.com',
-  },
-];
-
-/** Lab -> Play: Generative Studies first, followed by Leathercraft, Dystopia NFT, and Facer. */
-export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
   {
     id: 'generative-studies',
     shortTitle: 'Generative Studies',
@@ -597,15 +537,29 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
     ],
   },
   {
+    id: 'matrix',
+    shortTitle: 'Matrix',
+    title: 'The Matrix — Retro Arcade',
+    summary:
+      'Phosphor-green CRT browser arcade experiment — pixel bullet-time subway showdowns, agent duels, and nostalgic 8-bit energy.',
+    href: 'https://matrix.backlands.com/',
+    hrefLabel: 'matrix.backlands.com',
+    previewSrc: '/assets/img/lab/matrix.jpg',
+    previewPosition: '50% 50%',
+    previewFit: 'contain',
+  },
+  {
     id: 'leathercraft',
     shortTitle: 'Leathercraft',
     title: 'Handmade Leathercraft Templates',
     summary:
-      'Original cut patterns for handmade leather goods — including AirPod Pro cases on Cricut Design Space and an open Rodeo Wallet SVG pattern.',
+      'Original cut patterns for handmade leather goods — including AirPod Pro cases on Cricut Design Space and an open Rodeo Wallet SVG pattern hosted here on Backlands.',
     href: 'https://design.cricut.com/#/landing/profile/5a9782d6af0f733e26781e64',
     hrefLabel: 'Cricut Design Space',
-    secondaryHref: 'https://fictiontribe.com/assets/rodeowalletpattern.svg',
+    secondaryHref: '/assets/rodeo-wallet-pattern.svg',
     secondaryLabel: 'Rodeo Wallet SVG',
+    previewSrc: '/assets/img/lab/leathercraft.svg',
+    previewPosition: '50% 50%',
   },
   {
     id: 'dystopia-nft',
@@ -615,15 +569,101 @@ export const LAB_PLAY: ReadonlyArray<LabArtifact> = [
       'First experiment with generative, composite, and variant-layer art — 9 editions printed on canvas alongside on-chain OpenSea editions.',
     href: 'https://opensea.io/jamesrice',
     hrefLabel: 'OpenSea Gallery',
+    previewSrc: '/assets/img/lab/dystopia-nft.jpg',
+    previewPosition: '50% 22%',
   },
   {
     id: 'facer',
     shortTitle: 'Facer',
     title: 'Facer — Smartwatch Dial Studies',
     summary:
-      'Custom watch-face typography, minimal complications, and ambient kinetic dial experiments published on Facer.',
+      'Custom watch-face typography, minimal complications, and ambient kinetic dial experiments published in 2017.',
     href: 'https://www.facer.io/u/jamesrice',
     hrefLabel: 'Facer Watch Designs',
+    previewSrc: '/assets/img/lab/facer.png',
+    previewPosition: '50% 50%',
+    previewFit: 'contain',
+  },
+];
+
+/** Lab -> Work (second tab): velocity experiments & brand intelligence tools. */
+export const LAB_WORK: ReadonlyArray<LabArtifact> = [
+  {
+    id: 'cloud-audit',
+    shortTitle: 'Cloud Audit',
+    title: 'Cloud Marketplace Audit',
+    summary:
+      'Audits enterprise software presence across AWS, Microsoft Azure, and Google Cloud marketplaces — exposing pricing walls, cross-cloud gaps, and agentic procurement blockers.',
+    href: 'https://cloudaudit.fictiontribe.com',
+    hrefLabel: 'cloudaudit.fictiontribe.com',
+    previewSrc: '/assets/img/lab/cloud-audit.jpg',
+    previewPosition: '4% 6%',
+  },
+  {
+    id: 'teardown',
+    shortTitle: 'Teardown',
+    title: 'Teardown — AI Answer Engine Audit',
+    summary:
+      'Asks AI answer engines your buyers’ real questions to expose who gets cited, what narratives win, and where your brand disappears.',
+    href: 'https://teardown.fictiontribe.com',
+    hrefLabel: 'teardown.fictiontribe.com',
+    previewSrc: '/assets/img/lab/teardown.jpg',
+    previewPosition: '6% 8%',
+  },
+  {
+    id: 'glyphforge',
+    shortTitle: 'Glyphforge',
+    title: 'Glyphforge — Icon System Explorer',
+    summary:
+      'Describe a business and generate a complete branded icon system — three style directions, an 18-mark set, live customization, and instant SVG + PNG downloads.',
+    href: 'https://glyphforge.fictiontribe.com',
+    hrefLabel: 'glyphforge.fictiontribe.com',
+    previewSrc: '/assets/img/lab/glyphforge.jpg',
+    previewPosition: '5% 8%',
+  },
+  {
+    id: 'shotcaller',
+    shortTitle: 'Shotcaller',
+    title: 'Shotcaller — Ad Concepts, Cast Fast',
+    summary:
+      'Hand Shotcaller one sentence and it comes back moving: a :15 or :30 brand ad concept complete with Seedance and Veo video generation prompts.',
+    href: 'https://shotcaller.fictiontribe.com',
+    hrefLabel: 'shotcaller.fictiontribe.com',
+    previewSrc: '/assets/img/lab/shotcaller.jpg',
+    previewPosition: '6% 8%',
+  },
+  {
+    id: 'shotvault',
+    shortTitle: 'ShotVault',
+    title: 'ShotVault — Camera Movement Reference',
+    summary:
+      'A field guide for directing camera movements with prompting — 46 shots, ready-to-run prompts, and a per-shot builder tailored around your subject.',
+    href: 'https://shotvault.fictiontribe.com',
+    hrefLabel: 'shotvault.fictiontribe.com',
+    previewSrc: '/assets/img/lab/shotvault.jpg',
+    previewPosition: '5% 8%',
+  },
+  {
+    id: 'imagology',
+    shortTitle: 'Imagology',
+    title: 'Imagology — Film Photography Prompt Builder',
+    summary:
+      'Visual prompting workbench built as a live example of custom, brand-controlled photographic image generation.',
+    href: 'https://imagology.fictiontribe.com',
+    hrefLabel: 'imagology.fictiontribe.com',
+    previewSrc: '/assets/img/lab/imagology.jpg',
+    previewPosition: '50% 24%',
+  },
+  {
+    id: 'stitchbox',
+    shortTitle: 'StitchBox',
+    title: 'StitchBox — Design DNA & Style Synthesizer',
+    summary:
+      'Extract, organize, and synthesize website design DNA — instant visual deconstruction, style blending, and reusable design asset repositories.',
+    href: 'https://stitchbox.fictiontribe.com',
+    hrefLabel: 'stitchbox.fictiontribe.com',
+    previewSrc: '/assets/img/lab/stitchbox.jpg',
+    previewPosition: '4% 6%',
   },
 ];
 

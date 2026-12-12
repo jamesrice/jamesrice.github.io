@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn,
   clamp,
+  cos,
   dot,
   exp,
   float,
@@ -11,8 +12,10 @@ import {
   uniform,
   uv,
   vec2,
+  vec3,
   vec4,
 } from 'three/tsl';
+import { type BioSculptureSoundHooks } from './BioSculptureWorld';
 import { createLivingWorlds, type LivingWorldsHandle } from './LivingWorlds';
 import { createBacklandsPostPipeline, type PostPipelineHandle } from './tslCore';
 
@@ -21,6 +24,7 @@ export interface StageTelemetry {
   fps: number;
   splatCount: number;
   customSplatName: string | null;
+  worldReady: boolean;
 }
 
 export interface BacklandsStageController {
@@ -50,19 +54,19 @@ interface SpaceVisualPreset {
 
 const SPACE_PRESETS: ReadonlyArray<SpaceVisualPreset> = [
   {
-    // 01 Identity — Luminous Nebula Bloom: smoked obsidian -> deep cosmic indigo -> warm amber & cerulean gallery aura
-    gradDeep: new THREE.Color('#050509'),
-    gradMid: new THREE.Color('#0f1a2e'),
-    gradAura: new THREE.Color('#341c0d'),
-    gradRim: new THREE.Color('#0d314d'),
-    cursorGlow: new THREE.Color('#66b8ff'),
-    key: new THREE.Color('#fff2dc'),
-    rim: new THREE.Color('#5ec8ff'),
-    bio: new THREE.Color('#ff9d3b'),
-    bloom: 0.42,
-    aberration: 0.009,
-    grain: 0.022,
-    cam: { x: -1.78, y: 0.1, z: 7.9, lookX: -1.36, lookY: -0.04 },
+    // 01 Identity — Cobalt Obsidian: cool architectural dark-slate studio stage framing cobalt velvet, black obsidian, neon lime & holographic cellophane
+    gradDeep: new THREE.Color('#06080c'),
+    gradMid: new THREE.Color('#171c26'),
+    gradAura: new THREE.Color('#18243c'),
+    gradRim: new THREE.Color('#1a2814'),
+    cursorGlow: new THREE.Color('#6aa8ff'),
+    key: new THREE.Color('#f7faff'),
+    rim: new THREE.Color('#5a98ff'),
+    bio: new THREE.Color('#aaf714'),
+    bloom: 0.26,
+    aberration: 0.007,
+    grain: 0.016,
+    cam: { x: -1.96, y: 0.14, z: 8.5, lookX: -1.56, lookY: 0.06 },
   },
   {
     // 02 Origin — Abyssal Jellyfish: pitch-black above water -> deep luminous abyssal aqua-indigo below
@@ -95,19 +99,19 @@ const SPACE_PRESETS: ReadonlyArray<SpaceVisualPreset> = [
     cam: { x: -2.45, y: 0.14, z: 8.7, lookX: -2.02, lookY: -0.02 },
   },
   {
-    // 04 Ventures — Stippled Silk-Wave: midnight abyss -> twilight sapphire -> ultraviolet magenta & burnt copper glow
-    gradDeep: new THREE.Color('#050611'),
-    gradMid: new THREE.Color('#12163b'),
-    gradAura: new THREE.Color('#3a103a'),
-    gradRim: new THREE.Color('#361810'),
-    cursorGlow: new THREE.Color('#d858c8'),
-    key: new THREE.Color('#d8e6ff'),
-    rim: new THREE.Color('#e030a8'),
-    bio: new THREE.Color('#ff7a3c'),
-    bloom: 0.38,
-    aberration: 0.011,
-    grain: 0.024,
-    cam: { x: -2.2, y: 0.28, z: 8.5, lookX: -1.78, lookY: 0.02 },
+    // 04 Ventures — Symbiotic Flora: moody gallery dark warm-graphite backdrop framing neon moss, pink pearls & rainbow bubbles
+    gradDeep: new THREE.Color('#070808'),
+    gradMid: new THREE.Color('#191c1b'),
+    gradAura: new THREE.Color('#282f22'),
+    gradRim: new THREE.Color('#2c1824'),
+    cursorGlow: new THREE.Color('#b6ff54'),
+    key: new THREE.Color('#fff7ec'),
+    rim: new THREE.Color('#ff6ac8'),
+    bio: new THREE.Color('#8ef538'),
+    bloom: 0.28,
+    aberration: 0.007,
+    grain: 0.018,
+    cam: { x: -2.02, y: 0.04, z: 8.65, lookX: -1.66, lookY: -0.02 },
   },
   {
     // 05 Fragments — Fibrous Glacial Ridge: arctic charcoal-plum -> alpine slate -> glacial cyan & magenta counter-glow
@@ -280,19 +284,34 @@ function createDramaticGradientStage(camera: THREE.PerspectiveCamera, initialCha
     const stageCol = mix(uDeep.mul(0.85), col, mix(float(0.65), float(1.0), floorAnchor));
 
     // Origin split-horizon underwater backdrop: pitch-black stillness above the undulating full-width
-    // waterline meniscus, transitioning sharply into deep luminous oceanic teal-obsidian water below!
+    // refractive waterline meniscus, with shifting caustic dispersion & liquid specular bands below!
     const waveY = uWaterLineY
-      .add(sin(p.x.mul(7.5).add(uTime.mul(1.05))).mul(0.0085))
-      .add(sin(p.x.mul(16.0).sub(uTime.mul(1.55))).mul(0.0038));
-    const aboveWater = smoothstep(waveY.sub(0.012), waveY.add(0.012), p.y);
-    const meniscusLine = exp(p.y.sub(waveY).mul(p.y.sub(waveY)).mul(-4200.0));
-    const belowWaterTint = stageCol.add(
-      vec4(0.14, 0.38, 0.42, 1.0).rgb.mul(exp(p.y.sub(waveY).mul(p.y.sub(waveY)).mul(-95.0)).mul(0.45))
+      .add(sin(p.x.mul(7.2).add(uTime.mul(1.05))).mul(0.009))
+      .add(sin(p.x.mul(15.5).sub(uTime.mul(1.55))).mul(0.0042))
+      .add(cos(p.x.mul(26.0).add(uTime.mul(2.1))).mul(0.0018));
+    const aboveWater = smoothstep(waveY.sub(0.011), waveY.add(0.011), p.y);
+    const dyW = p.y.sub(waveY);
+    const meniscusLine = exp(dyW.mul(dyW).mul(-4600.0));
+
+    // Shifting underwater surface refraction shimmer + subtle chromatic prism sheen right beneath the waves
+    const causticShift = sin(p.x.mul(19.0).add(uTime.mul(1.4)).add(sin(p.y.mul(12.0).sub(uTime.mul(0.9))).mul(1.8)))
+      .mul(0.5)
+      .add(0.5);
+    const refractWave = causticShift.mul(causticShift).mul(exp(dyW.mul(dyW).mul(-68.0)));
+    const prismPhase = p.x.mul(9.5).add(uTime.mul(0.85)).add(causticShift.mul(2.4));
+    const surfPrism = vec3(
+      cos(prismPhase).mul(0.5).add(0.5),
+      cos(prismPhase.add(2.094)).mul(0.5).add(0.5),
+      cos(prismPhase.add(4.188)).mul(0.5).add(0.5)
     );
-    const skyBlack = vec4(0.003, 0.004, 0.006, 1.0).rgb.add(cursorGlow.mul(0.32));
-    const splitCol = mix(belowWaterTint, skyBlack, aboveWater).add(
-      vec4(0.68, 0.94, 0.98, 1.0).rgb.mul(meniscusLine.mul(0.42))
-    );
+    const refractTint = mix(vec3(0.56, 0.9, 0.98), surfPrism, float(0.28));
+
+    const belowWaterTint = stageCol
+      .add(vec3(0.14, 0.4, 0.46).mul(exp(dyW.mul(dyW).mul(-85.0)).mul(0.46)))
+      .add(refractTint.mul(refractWave.mul(0.28)));
+    const skyBlack = vec3(0.003, 0.004, 0.006).add(cursorGlow.mul(0.3));
+    const meniscusCol = mix(vec3(0.84, 0.97, 1.0), surfPrism, float(0.22));
+    const splitCol = mix(belowWaterTint, skyBlack, aboveWater).add(meniscusCol.mul(meniscusLine.mul(0.54)));
 
     const finalCol = mix(stageCol, splitCol, uWaterSplit);
 
@@ -384,11 +403,13 @@ export async function createBacklandsStage(options: {
   initialChapter: number;
   onTelemetry?: (t: StageTelemetry) => void;
   onStagePulse?: (chapterIndex: number) => void;
+  bioSoundHooks?: BioSculptureSoundHooks;
 }): Promise<BacklandsStageController> {
-  const { container, initialChapter, onTelemetry, onStagePulse } = options;
+  const { container, initialChapter, onTelemetry, onStagePulse, bioSoundHooks } = options;
 
   const params = new URLSearchParams(window.location.search);
   const forceWebGL = params.has('webgl');
+  const forceProxy = params.has('previewProxy');
 
   const renderer = new THREE.WebGPURenderer({
     antialias: true,
@@ -409,6 +430,7 @@ export async function createBacklandsStage(options: {
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
+  renderer.domElement.style.touchAction = 'none';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -469,8 +491,18 @@ export async function createBacklandsStage(options: {
   }
   scene.add(stageGroup);
 
-  // Five distinct GPU-simulated 3DGS + TSL worlds inspired by James's art direction & moss-tree
-  const livingWorlds: LivingWorldsHandle = createLivingWorlds(initIsMobile, initialChapter);
+  const isWebGPU = Boolean(
+    (renderer.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend
+  );
+  const backend: StageTelemetry['backend'] = isWebGPU ? 'webgpu' : 'webgl2';
+
+  // Six distinct GPU-simulated 3DGS + TSL worlds (including Ventures' interactive Symbiotic Flora sculpture!)
+  const livingWorlds: LivingWorldsHandle = createLivingWorlds(
+    initIsMobile,
+    initialChapter,
+    isWebGPU,
+    bioSoundHooks
+  );
   stageGroup.add(livingWorlds.group);
 
   // Unified HDR WebGPU Post-Processing Pipeline (selective Bloom + Chromatic Aberration + ACES + Vignette + Grain)
@@ -481,11 +513,9 @@ export async function createBacklandsStage(options: {
   let currentChapter = initialChapter;
   let inspectMode = false;
   let disposed = false;
-
-  const isWebGPU = Boolean(
-    (renderer.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend
-  );
-  const backend: StageTelemetry['backend'] = isWebGPU ? 'webgpu' : 'webgl2';
+  let worldReady = false;
+  let warmupFramesRemaining = 0;
+  let pendingBuildTimer: number | null = null;
 
   let frames = 0;
   let fpsTimer = 0;
@@ -497,8 +527,39 @@ export async function createBacklandsStage(options: {
       fps: currentFps,
       splatCount: countOverride ?? livingWorlds.getElementCount(currentChapter),
       customSplatName,
+      worldReady,
     });
   };
+
+  const scheduleEnsureChapter = (chapterIdx: number) => {
+    if (pendingBuildTimer !== null) {
+      window.clearTimeout(pendingBuildTimer);
+      pendingBuildTimer = null;
+    }
+    if (forceProxy) {
+      worldReady = false;
+      emitTelemetry();
+      return;
+    }
+    if (customSplatName !== null || livingWorlds.isWorldBuilt(chapterIdx)) {
+      worldReady = true;
+      warmupFramesRemaining = 0;
+      emitTelemetry();
+      return;
+    }
+    worldReady = false;
+    warmupFramesRemaining = 0;
+    emitTelemetry();
+    // Yield briefly so the glitching interactive HologramPreviewProxy renders smoothly before compiling this chapter
+    pendingBuildTimer = window.setTimeout(() => {
+      pendingBuildTimer = null;
+      if (disposed || currentChapter !== chapterIdx) return;
+      livingWorlds.ensureWorld(chapterIdx);
+      warmupFramesRemaining = 2;
+      emitTelemetry();
+    }, 75);
+  };
+
   emitTelemetry();
 
   const splatUrl = params.get('splat');
@@ -524,6 +585,7 @@ export async function createBacklandsStage(options: {
   const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 
   let dragging = false;
+  let draggingInteractable = false;
   let pointerActive = false;
 
   // Optional deterministic preview param (?cursor=u,v in 0..1 screen UV) overridden on first real pointermove
@@ -552,7 +614,7 @@ export async function createBacklandsStage(options: {
     const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
     pointerNdc.set(nx, ny);
 
-    if (dragging) {
+    if (dragging && !draggingInteractable) {
       const dx = e.clientX - lastDragX;
       const dy = e.clientY - lastDragY;
       lastDragX = e.clientX;
@@ -568,6 +630,25 @@ export async function createBacklandsStage(options: {
 
   const onPointerDown = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, a, input, [data-ui-interactive="true"]')) return;
+    const rect = container.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    pointerNdc.set(nx, ny);
+    pointerActive = true;
+    raycaster.setFromCamera(pointerNdc, camera);
+
+    // Check if the user grabbed a stretchable translucent bubble directly (stretches instead of orbiting!)
+    if (livingWorlds.tryGrabInteractable(raycaster.ray)) {
+      draggingInteractable = true;
+      dragging = true;
+      downX = e.clientX;
+      downY = e.clientY;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+      return;
+    }
+
+    draggingInteractable = false;
     dragging = true;
     downX = e.clientX;
     downY = e.clientY;
@@ -576,10 +657,13 @@ export async function createBacklandsStage(options: {
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    if (draggingInteractable) {
+      livingWorlds.releaseInteractable();
+    }
     if (dragging) {
       const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
       if (moved < 8) {
-        // Compute exact 3D click/touch world point for fluid ripples & bubble eruptions
+        // Compute exact 3D click/touch world point for fluid ripples, bubble eruptions, & bio-sculpture pops
         const rect = container.getBoundingClientRect();
         const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
         const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
@@ -587,15 +671,27 @@ export async function createBacklandsStage(options: {
         raycaster.setFromCamera(pointerNdc, camera);
         raycaster.ray.intersectPlane(dragPlane, pointerWorld);
         livingWorlds.triggerPulse(pointerWorld);
+        livingWorlds.triggerClickRay(raycaster.ray);
         onStagePulse?.(currentChapter);
       }
     }
+    draggingInteractable = false;
     dragging = false;
+  };
+
+  const onPointerCancel = () => {
+    if (draggingInteractable) {
+      livingWorlds.releaseInteractable();
+    }
+    draggingInteractable = false;
+    dragging = false;
+    pointerActive = false;
   };
 
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerdown', onPointerDown, { passive: true });
   window.addEventListener('pointerup', onPointerUp, { passive: true });
+  window.addEventListener('pointercancel', onPointerCancel, { passive: true });
   document.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
   let lastW = initW;
@@ -746,15 +842,49 @@ export async function createBacklandsStage(options: {
     raycaster.ray.intersectPlane(dragPlane, pointerWorld);
     pointerVel.subVectors(pointerWorld, prevPointerWorld).divideScalar(Math.max(dt, 0.008));
 
-    livingWorlds.update(elapsed, dt, camera, pointerWorld, pointerVel, pointerSmooth);
+    livingWorlds.update(
+      renderer,
+      isWebGPU,
+      elapsed,
+      dt,
+      camera,
+      pointerWorld,
+      pointerVel,
+      pointerSmooth,
+      raycaster.ray,
+      pointerActive,
+      draggingInteractable
+    );
     post.render();
+
+    if (warmupFramesRemaining > 0) {
+      warmupFramesRemaining--;
+      if (warmupFramesRemaining === 0 && !forceProxy && livingWorlds.isWorldBuilt(currentChapter)) {
+        worldReady = true;
+        emitTelemetry();
+      }
+    }
   };
 
-  // Immediate frame 0 render — zero external image texture latency!
+  // Immediate frame 0 gradient backdrop render, then lazily compile active world behind HologramPreviewProxy
   camera.lookAt(lookTarget);
+  raycaster.setFromCamera(pointerSmooth, camera);
   gradientStage.update(1.0, 0, initPreset, initialChapter, pointerSmooth, false, initIsMobile, false);
-  livingWorlds.update(0, 0.016, camera, pointerWorld, pointerVel, pointerSmooth);
+  livingWorlds.update(
+    renderer,
+    isWebGPU,
+    0,
+    0.016,
+    camera,
+    pointerWorld,
+    pointerVel,
+    pointerSmooth,
+    raycaster.ray,
+    false,
+    false
+  );
   post.render();
+  scheduleEnsureChapter(initialChapter);
   rafId = window.requestAnimationFrame(animate);
 
   return {
@@ -767,7 +897,7 @@ export async function createBacklandsStage(options: {
       }
       currentChapter = next;
       livingWorlds.setChapter(currentChapter);
-      emitTelemetry();
+      scheduleEnsureChapter(currentChapter);
     },
     setInspectMode(inspect: boolean) {
       inspectMode = inspect;
@@ -779,6 +909,7 @@ export async function createBacklandsStage(options: {
       const buf = await file.arrayBuffer();
       const loaded = livingWorlds.loadCustomSplatBuffer(buf, file.name);
       customSplatName = file.name;
+      worldReady = true;
       emitTelemetry(loaded);
       return loaded;
     },
@@ -798,6 +929,7 @@ export async function createBacklandsStage(options: {
           file.name
         );
         customSplatName = file.name;
+        worldReady = true;
         emitTelemetry(loaded);
         return loaded;
       } finally {
@@ -808,14 +940,19 @@ export async function createBacklandsStage(options: {
       customSplatName = null;
       livingWorlds.resetCustomSplat();
       livingWorlds.setChapter(currentChapter);
-      emitTelemetry(livingWorlds.getElementCount(currentChapter));
+      scheduleEnsureChapter(currentChapter);
     },
     dispose() {
       disposed = true;
+      if (pendingBuildTimer !== null) {
+        window.clearTimeout(pendingBuildTimer);
+        pendingBuildTimer = null;
+      }
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       document.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);

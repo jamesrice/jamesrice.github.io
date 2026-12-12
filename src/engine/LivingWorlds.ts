@@ -15,10 +15,15 @@ import {
   max,
   mix,
   modelNormalMatrix,
+  mx_fractal_noise_float,
+  normalView,
   normalWorld,
+  normalize,
   positionLocal,
+  positionViewDirection,
   positionWorld,
   pow,
+  saturate,
   sin,
   smoothstep,
   uniform,
@@ -27,6 +32,12 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import {
+  createBioSculptureWorld,
+  type BioSculptureHandle,
+  type BioSculptureSoundHooks,
+} from './BioSculptureWorld';
+import { createIdentityRelicWorld } from './IdentityRelicWorld';
 import { parseStandardSplatBuffer } from './GaussianSplatField';
 import { curlFlow } from './tslCore';
 
@@ -50,18 +61,28 @@ interface SharedUniforms {
 export interface LivingWorldsHandle {
   group: THREE.Group;
   setChapter: (index: number) => void;
+  isWorldBuilt: (index: number) => boolean;
+  ensureWorld: (index: number) => void;
   getElementCount: (chapterIndex: number) => number;
   triggerPulse: (worldPos?: THREE.Vector3) => void;
+  tryGrabInteractable: (worldRay: THREE.Ray) => boolean;
+  releaseInteractable: () => void;
+  triggerClickRay: (worldRay: THREE.Ray) => void;
   loadCustomSplatBuffer: (buffer: ArrayBuffer, filename: string) => number;
   loadImageAs3DGS: (source: CanvasImageSource, width: number, height: number, filename: string) => number;
   resetCustomSplat: () => void;
   update: (
+    renderer: THREE.WebGPURenderer,
+    isWebGPU: boolean,
     time: number,
     dt: number,
     camera: THREE.Camera,
     pointerWorld: THREE.Vector3,
     pointerVel: THREE.Vector3,
-    pointerNdc: THREE.Vector2
+    pointerNdc: THREE.Vector2,
+    worldRay: THREE.Ray,
+    pointerActive: boolean,
+    isDraggingInteractable: boolean
   ) => void;
   dispose: () => void;
 }
@@ -208,229 +229,13 @@ function createOpticalSplatLayer(options: {
 }
 
 /**
- * WORLD 01 — IDENTITY: "LUMINOUS NEBULA BLOOM" (inspired by glowing_orb f2fe8c5f)
- * 36 layered sculpted ruffled gossamer silk-petal shells glowing molten amber-gold
- * inside the furnace core fading through smoked amethyst into icy cerulean ruffled edges,
- * wrapped around an incandescent core with 26,000 drifting amber & cerulean 3DGS micro-spores.
- */
-function buildWorld01NebulaBloom(shared: SharedUniforms, isMobile: boolean) {
-  const root = new THREE.Group();
-  const disposables: Array<{ dispose: () => void }> = [];
-
-  // Volumetric incandescent molten-amber furnace heart inside the ruffled petals (rich saturated amber, never white-clipped)
-  const coreGeo = new THREE.SphereGeometry(0.46, 40, 40);
-  const coreMat = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  coreMat.colorNode = Fn(() => {
-    const viewDir = cameraPosition.sub(positionWorld).normalize();
-    const ndotv = clamp(abs(dot(normalWorld.normalize(), viewDir)), float(0.0), float(1.0));
-    const heart = pow(ndotv, float(2.1));
-    const pulse = float(1.0).add(sin(shared.uTime.mul(1.8)).mul(0.08)).add(shared.uPulse.mul(0.55));
-    const col = mix(vec3(0.85, 0.22, 0.03), vec3(1.65, 0.78, 0.12), heart);
-    return vec4(col.mul(pulse), heart.mul(0.42));
-  })();
-  const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-  root.add(coreMesh);
-  disposables.push(coreGeo, coreMat);
-
-  // Ruffled gossamer silk-petal material (double-sided Fresnel glass-silk transmittance in TSL)
-  const petalMat = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-
-  petalMat.positionNode = Fn(() => {
-    const p = positionLocal;
-    const r = length(p);
-    const ruffle = sin(p.x.mul(5.8).add(shared.uTime.mul(1.1)))
-      .mul(cos(p.y.mul(5.2).sub(shared.uTime.mul(0.85))))
-      .mul(0.075)
-      .mul(smoothstep(float(0.32), float(1.9), r));
-
-    // Pointer brush parts the gossamer silk petals organically
-    const toP = p.sub(shared.uPointer);
-    const dist = max(length(toP), float(0.3));
-    const wake = toP.div(dist).mul(exp(dist.mul(dist).mul(-0.68)).mul(0.28));
-    const pulseOut = p.normalize().mul(shared.uPulse.mul(0.22));
-
-    return p.add(p.normalize().mul(ruffle)).add(wake).add(pulseOut);
-  })();
-
-  petalMat.colorNode = Fn(() => {
-    const u = uv();
-    const viewDir = cameraPosition.sub(positionWorld).normalize();
-    const ndotv = abs(dot(normalWorld.normalize(), viewDir));
-    // Translucent gossamer silk edge glow: delicate through the body, radiant along grazing folds
-    const rim = pow(float(1.0).sub(clamp(ndotv, float(0.0), float(1.0))), float(1.75));
-    // Fine silk membrane striations
-    const veins = sin(u.x.mul(68.0).add(sin(u.y.mul(16.0)).mul(2.4))).mul(0.18).add(0.82);
-
-    // Deep molten amber-gold core -> smoked burnt-sienna/violet mid-folds -> crisp icy-cerulean ruffled rim
-    const radial = clamp(u.y, float(0.0), float(1.0));
-    const furnace = vec3(1.38, 0.56, 0.06);
-    const apricot = vec3(0.76, 0.22, 0.12);
-    const violet = vec3(0.24, 0.16, 0.66);
-    const iceBlue = vec3(0.14, 0.7, 1.42);
-
-    const innerMix = mix(furnace, apricot, smoothstep(float(0.08), float(0.42), radial));
-    const midMix = mix(innerMix, violet, smoothstep(float(0.38), float(0.72), radial).mul(0.82));
-    const fullCol = mix(midMix, iceBlue, smoothstep(float(0.64), float(0.98), radial));
-
-    // Smooth lateral edge feathering eliminates straight radial fan seams -> pure seamless gossamer silk!
-    const sideFade = smoothstep(float(0.0), float(0.24), u.x).mul(
-      smoothstep(float(1.0), float(0.76), u.x)
-    );
-    const outerLip = smoothstep(float(0.84), float(1.0), radial).mul(0.88).mul(sideFade);
-    const coreFade = smoothstep(float(0.08), float(0.28), radial);
-    const pulseBoost = float(1.0).add(shared.uPulse.mul(0.75));
-
-    // Restrained per-petal alpha so 36 overlapping gossamer silk shells preserve rich folds & amber/cerulean contrast
-    const alpha = clamp(
-      rim.mul(0.075).add(outerLip.mul(0.18)).add(0.01).mul(veins).mul(coreFade).mul(sideFade),
-      float(0.0),
-      float(0.22)
-    );
-    return vec4(fullCol.mul(veins).mul(pulseBoost), alpha);
-  })();
-  disposables.push(petalMat);
-
-  // Build 36 uniquely oriented high-resolution ruffled silk-petal shells blooming out from center
-  const rng = makeRng(101);
-  const petalCount = isMobile ? 22 : 36;
-  for (let p = 0; p < petalCount; p++) {
-    const segU = 38;
-    const segV = 22;
-    const geo = new THREE.BufferGeometry();
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-
-    const phiA = (p / petalCount) * Math.PI * 2 + rng() * 0.4;
-    const elev = (rng() - 0.5) * Math.PI * 0.86;
-    const maxR = 1.56 + rng() * 0.62;
-    const arcSpan = 1.2 + rng() * 0.85;
-    const ruffleFreq = 4 + Math.floor(rng() * 5);
-    const phase = rng() * Math.PI * 2;
-
-    for (let iv = 0; iv <= segV; iv++) {
-      const v = iv / segV;
-      const rad = 0.14 + Math.pow(v, 0.86) * maxR;
-      for (let iu = 0; iu <= segU; iu++) {
-        const u = iu / segU;
-        const a = (u - 0.5) * arcSpan;
-        // Organic petal silhouette tapering smoothly at lateral edges (zero straight triangle corners)
-        const lobeProfile = 0.56 + 0.44 * Math.sin(u * Math.PI);
-        const radU = rad * lobeProfile;
-        const ruffleZ =
-          Math.sin(u * Math.PI * ruffleFreq + phase) * 0.38 * Math.pow(v, 1.32) * lobeProfile +
-          Math.cos(u * Math.PI * (ruffleFreq * 1.8) - v * 4.0) * 0.14 * v * v * lobeProfile;
-        const curlBack = Math.pow(v, 2.15) * 0.3 * lobeProfile;
-
-        const lx = Math.sin(a) * radU;
-        const ly = Math.cos(a) * radU - curlBack;
-        const lz = ruffleZ + Math.sin(v * Math.PI) * 0.19;
-
-        positions.push(lx, ly, lz);
-        uvs.push(u, v);
-      }
-    }
-
-    for (let iv = 0; iv < segV; iv++) {
-      for (let iu = 0; iu < segU; iu++) {
-        const a = iv * (segU + 1) + iu;
-        const b = a + 1;
-        const c = a + (segU + 1);
-        const d = c + 1;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    disposables.push(geo);
-
-    const mesh = new THREE.Mesh(geo, petalMat);
-    mesh.rotation.set(elev, phiA, (rng() - 0.5) * Math.PI);
-    root.add(mesh);
-  }
-
-  // 26k drifting optical bokeh micro-spores radiating from the molten core to icy perimeter
-  const count = isMobile ? 12000 : 26000;
-  const pos = new Float32Array(count * 3);
-  const col = new Float32Array(count * 3);
-  const scl = new Float32Array(count * 2);
-  const opa = new Float32Array(count);
-  const phs = new Float32Array(count);
-
-  const cGold = new THREE.Color('#ffbe4f');
-  const cAmber = new THREE.Color('#ff7b29');
-  const cIce = new THREE.Color('#66c8ff');
-  const cViolet = new THREE.Color('#8e70e8');
-  const tmp = new THREE.Color();
-
-  for (let i = 0; i < count; i++) {
-    const theta = rng() * Math.PI * 2;
-    const phi = Math.acos(2 * rng() - 1);
-    const u = rng();
-    const r = u < 0.32 ? Math.pow(rng(), 0.7) * 0.72 : 0.72 + Math.pow(rng(), 0.8) * 1.62;
-
-    pos[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
-    pos[i * 3 + 1] = Math.cos(phi) * r;
-    pos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
-
-    if (r < 0.72) {
-      tmp.copy(cGold).lerp(cAmber, rng() * 0.55);
-      scl[i * 2] = 0.014 + rng() * 0.02;
-      opa[i] = 0.08 + rng() * 0.12;
-    } else if (r < 1.38) {
-      tmp.copy(cAmber).lerp(cViolet, rng() * 0.65);
-      scl[i * 2] = 0.012 + rng() * 0.018;
-      opa[i] = 0.09 + rng() * 0.14;
-    } else {
-      tmp.copy(cIce).lerp(cViolet, rng() * 0.28).multiplyScalar(1.1);
-      scl[i * 2] = 0.01 + rng() * 0.018;
-      opa[i] = 0.14 + rng() * 0.2;
-    }
-    scl[i * 2 + 1] = scl[i * 2] * (0.65 + rng() * 0.6);
-    col[i * 3] = tmp.r;
-    col[i * 3 + 1] = tmp.g;
-    col[i * 3 + 2] = tmp.b;
-    phs[i] = rng() * Math.PI * 2;
-  }
-
-  const splats = createOpticalSplatLayer({
-    count,
-    positions: pos,
-    colors: col,
-    scales: scl,
-    opacities: opa,
-    phases: phs,
-    blending: THREE.AdditiveBlending,
-    ...shared,
-    curlAmp: 0.09,
-    wakeAmp: 0.44,
-    bokehGain: 1.6,
-  });
-  root.add(splats.mesh);
-  disposables.push(splats);
-
-  return { root, elementCount: count, disposables };
-}
-
-/**
  * WORLD 02 — ORIGIN: "ABYSSAL JELLYFISH"
  * Pure split-horizon underwater fluid dynamics: pitch-black stillness above a full-width
- * liquid-silver water meniscus; beneath the surface floats a luminous translucent white
- * bioluminescent jellyfish sculpted from undulating liquid-silk bell membranes, inner ribbed
- * mantle, and trailing gossamer ribbons — responding directly to pointer currents, contracting
- * on click/touch, launching full-width waterline ripples, and erupting crisp refractive bubbles.
+ * shifting refractive water surface projecting dancing underwater light shafts; beneath floats
+ * a 5-layer reflective, blown-glass translucent white moon jellyfish (exumbrella glass dome,
+ * fluted organza veil, inner refractive chamber, 4-lobe translucent clover core, and 16 oral
+ * arms & gossamer filaments) — predominantly moonlit white at rest, erupting into Identity-style
+ * thin-film bubble spectral refraction & reflection wherever touched, brushed, or activated!
  */
 function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
   const root = new THREE.Group();
@@ -438,10 +243,10 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
 
   const waterY = 1.44;
   const jellyX = 0.36;
-  const jellyY = 0.24;
+  const jellyY = 0.2;
 
-  // 1. Full-width edge-to-edge liquid water surface meniscus spanning 100% of the viewport width
-  const waterGeo = new THREE.PlaneGeometry(38, 4.4, isMobile ? 140 : 260, isMobile ? 18 : 28);
+  // 1. Full-width edge-to-edge shifting refractive liquid water surface meniscus (Snell's Window + shifting caustics!)
+  const waterGeo = new THREE.PlaneGeometry(38, 5.2, isMobile ? 160 : 280, isMobile ? 22 : 34);
   waterGeo.rotateX(-Math.PI / 2);
 
   const waterMat = new THREE.MeshBasicNodeMaterial({
@@ -456,11 +261,12 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     const wx = p.x;
     const wz = p.z;
 
-    // Multi-octave organic fluid swells spanning the full width of the viewport
-    const swell1 = sin(wx.mul(0.82).add(t.mul(1.12))).mul(0.068);
-    const swell2 = sin(wx.mul(1.92).sub(wz.mul(1.12)).sub(t.mul(1.52))).mul(0.036);
-    const swell3 = cos(wx.mul(3.75).add(wz.mul(2.05)).add(t.mul(2.3))).mul(0.015);
-    const jellyLift = exp(wx.sub(jellyX).mul(wx.sub(jellyX)).add(wz.mul(wz)).mul(-0.48)).mul(0.055);
+    // Multi-octave organic fluid swells spanning 100% of the viewport width
+    const swell1 = sin(wx.mul(0.78).add(t.mul(1.08))).mul(0.072);
+    const swell2 = sin(wx.mul(1.88).sub(wz.mul(1.18)).sub(t.mul(1.48))).mul(0.038);
+    const swell3 = cos(wx.mul(3.9).add(wz.mul(2.15)).add(t.mul(2.35))).mul(0.017);
+    const swell4 = sin(wx.mul(6.4).sub(wz.mul(3.6)).add(t.mul(3.1))).mul(0.008);
+    const jellyLift = exp(wx.sub(jellyX).mul(wx.sub(jellyX)).add(wz.mul(wz)).mul(-0.46)).mul(0.055);
 
     // Live circular click/touch ripple shockwave propagating across the entire waterline width
     const rdx = wx.sub(shared.uRipplePos.x);
@@ -468,17 +274,24 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     const rDist = length(vec2(rdx, rdz));
     const waveFront = sin(rDist.mul(6.8).sub(shared.uRippleAge.mul(14.0)));
     const clickRipple = waveFront
-      .mul(exp(rDist.mul(-0.32)))
-      .mul(exp(shared.uRippleAge.mul(-1.05)))
-      .mul(float(0.16).add(shared.uPulse.mul(0.2)));
+      .mul(exp(rDist.mul(-0.3)))
+      .mul(exp(shared.uRippleAge.mul(-1.0)))
+      .mul(float(0.18).add(shared.uPulse.mul(0.22)));
 
-    // Gentle pointer surface depression / wake
+    // Pointer surface wake & ripple depression
     const pDist = length(vec2(wx.sub(shared.uPointer.x), wz.sub(shared.uPointer.z)));
-    const ptrSwell = sin(pDist.mul(5.2).sub(t.mul(3.8)))
-      .mul(exp(pDist.mul(-0.85)))
-      .mul(0.038);
+    const ptrSwell = sin(pDist.mul(5.4).sub(t.mul(4.1)))
+      .mul(exp(pDist.mul(-0.78)))
+      .mul(0.048);
 
-    const wy = p.y.add(swell1).add(swell2).add(swell3).add(jellyLift).add(clickRipple).add(ptrSwell);
+    const wy = p.y
+      .add(swell1)
+      .add(swell2)
+      .add(swell3)
+      .add(swell4)
+      .add(jellyLift)
+      .add(clickRipple)
+      .add(ptrSwell);
     return vec3(wx, wy, wz);
   })();
 
@@ -489,89 +302,159 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     const wx = p.x;
     const wz = p.z;
 
-    const waveSlope =
-      cos(wx.mul(0.82).add(t.mul(1.12))).mul(0.55)
-        .add(cos(wx.mul(1.92).sub(wz.mul(1.12)).sub(t.mul(1.52))).mul(0.45));
-    const crestGlint = smoothstep(float(0.3), float(0.9), waveSlope.abs());
+    // Analytical wave slope for shifting light refraction & specular caustics
+    const slopeX = cos(wx.mul(0.78).add(t.mul(1.08)))
+      .mul(0.55)
+      .add(cos(wx.mul(1.88).sub(wz.mul(1.18)).sub(t.mul(1.48))).mul(0.45))
+      .add(sin(wx.mul(3.9).add(wz.mul(2.15)).add(t.mul(2.35))).mul(-0.28));
+    const slopeZ = cos(wx.mul(1.88).sub(wz.mul(1.18)).sub(t.mul(1.48)))
+      .mul(-0.38)
+      .add(sin(wx.mul(3.9).add(wz.mul(2.15)).add(t.mul(2.35))).mul(-0.22));
 
-    // Propagating click ripple specular caustic ring
-    const rDist = length(vec2(wx.sub(shared.uRipplePos.x), wz.sub(shared.uRipplePos.z)));
-    const ringGlow = pow(
-      max(float(0.0), sin(rDist.mul(6.8).sub(shared.uRippleAge.mul(14.0)))),
-      float(3.5)
-    )
-      .mul(exp(rDist.mul(-0.28)))
-      .mul(exp(shared.uRippleAge.mul(-0.95)));
+    const surfNorm = normalize(vec3(slopeX.negate(), float(1.0), slopeZ.negate()));
+    const vDir = normalize(cameraPosition.sub(positionWorld));
+    const fresnel = pow(saturate(abs(dot(surfNorm, vDir)).oneMinus()), float(2.1));
 
-    const meniscusSharp = exp(pow(uvCoord.y.sub(0.86), float(2.0)).mul(-155.0));
-    const subMeniscus = exp(pow(uvCoord.y.sub(0.74), float(2.0)).mul(-28.0));
+    // Shifting overhead light-caustic web dancing across the underside of the liquid surface
+    const cNoise1 = mx_fractal_noise_float(
+      vec3(wx.mul(0.68).add(t.mul(0.24)), wz.mul(0.85).sub(t.mul(0.18)), t.mul(0.16)),
+      3,
+      2.1,
+      0.52
+    );
+    const cNoise2 = mx_fractal_noise_float(
+      vec3(wx.mul(1.45).sub(t.mul(0.32)), wz.mul(1.35).add(t.mul(0.26)), t.mul(0.22)),
+      2,
+      2.0,
+      0.5
+    );
+    const causticRibbon = pow(saturate(float(1.0).sub(abs(cNoise1.add(cNoise2.mul(0.45))).mul(2.6))), float(3.4));
+    const crestGlint = pow(saturate(slopeX.abs()), float(1.9));
 
-    // Soft pearlescent moonlight & jellyfish bioluminescent reflection on the underside of the waterline
-    const jellyRefl = exp(wx.sub(jellyX).mul(wx.sub(jellyX)).mul(-0.55)).mul(
-      smoothstep(float(0.12), float(0.84), uvCoord.y)
+    // Chromatic prism dispersion along high-curvature wave crests & ripples (shifting white/ice/violet/gold glints!)
+    const dispPhase = slopeX.mul(3.8).add(cNoise1.mul(4.2)).add(t.mul(0.55));
+    const prismRefract = vec3(
+      cos(dispPhase).mul(0.5).add(0.5),
+      cos(dispPhase.add(2.094)).mul(0.5).add(0.5),
+      cos(dispPhase.add(4.188)).mul(0.5).add(0.5)
     );
 
-    const darkGlassWater = vec3(0.014, 0.056, 0.072);
-    const aquaSilver = vec3(0.56, 0.84, 0.92);
-    const pearlGlow = vec3(0.86, 0.94, 1.0);
-    const liquidHighlight = vec3(0.96, 0.99, 1.0);
+    // Propagating click ripple specular caustic ring + pointer wake glow
+    const rDist = length(vec2(wx.sub(shared.uRipplePos.x), wz.sub(shared.uRipplePos.z)));
+    const ringGlow = pow(max(float(0.0), sin(rDist.mul(6.8).sub(shared.uRippleAge.mul(14.0)))), float(3.2))
+      .mul(exp(rDist.mul(-0.26)))
+      .mul(exp(shared.uRippleAge.mul(-0.9)));
+    const pDist = length(vec2(wx.sub(shared.uPointer.x), wz.sub(shared.uPointer.z)));
+    const ptrSurfGlow = exp(pDist.mul(pDist).mul(-0.65));
 
-    return mix(darkGlassWater, aquaSilver, subMeniscus.mul(0.44).add(crestGlint.mul(0.28)))
-      .add(pearlGlow.mul(jellyRefl.mul(0.55)))
-      .add(liquidHighlight.mul(meniscusSharp.mul(1.02).add(crestGlint.mul(meniscusSharp).mul(0.82))))
-      .add(liquidHighlight.mul(ringGlow.mul(1.05)));
+    const meniscusSharp = exp(pow(uvCoord.y.sub(0.86), float(2.0)).mul(-155.0));
+    const subMeniscus = exp(pow(uvCoord.y.sub(0.68), float(2.0)).mul(-18.0));
+
+    // Luminous jellyfish reflection dancing on the shifting underside mirror of the water
+    const jellyRefl = exp(wx.sub(jellyX).mul(wx.sub(jellyX)).mul(-0.52)).mul(
+      smoothstep(float(0.08), float(0.84), uvCoord.y)
+    );
+
+    const darkGlassWater = vec3(0.014, 0.056, 0.074);
+    const silverAqua = vec3(0.64, 0.88, 0.96);
+    const pureWhite = vec3(0.98, 0.995, 1.0);
+    const refractedBand = mix(pureWhite, prismRefract, float(0.32).add(ptrSurfGlow.mul(0.45)).add(ringGlow.mul(0.55)));
+
+    return mix(darkGlassWater, silverAqua, subMeniscus.mul(0.42).add(fresnel.mul(0.36)))
+      .add(pureWhite.mul(causticRibbon.mul(0.72).mul(subMeniscus.add(0.28))))
+      .add(pureWhite.mul(jellyRefl.mul(0.58)))
+      .add(refractedBand.mul(meniscusSharp.mul(1.12).add(crestGlint.mul(meniscusSharp).mul(0.95))))
+      .add(refractedBand.mul(crestGlint.mul(causticRibbon).mul(0.65)))
+      .add(refractedBand.mul(ringGlow.mul(1.25).add(ptrSurfGlow.mul(0.35))));
   })();
 
   waterMat.opacityNode = Fn(() => {
     const uvCoord = uv();
-    const edgeBack = smoothstep(float(0.02), float(0.32), uvCoord.y);
+    const edgeBack = smoothstep(float(0.02), float(0.3), uvCoord.y);
     const edgeFront = smoothstep(float(1.0), float(0.93), uvCoord.y);
-    const meniscusSharp = exp(pow(uvCoord.y.sub(0.86), float(2.0)).mul(-140.0)).mul(0.74);
-    return clamp(edgeBack.mul(edgeFront).mul(0.44).add(meniscusSharp), float(0.0), float(0.95));
+    const meniscusSharp = exp(pow(uvCoord.y.sub(0.86), float(2.0)).mul(-135.0)).mul(0.82);
+    return clamp(edgeBack.mul(edgeFront).mul(0.48).add(meniscusSharp), float(0.0), float(0.96));
   })();
 
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.set(-2.0, waterY, 0.0);
-  waterMesh.renderOrder = 6;
+  waterMesh.renderOrder = 7;
   waterMesh.frustumCulled = false;
   root.add(waterMesh);
   disposables.push(waterGeo, waterMat);
 
-  // 2. Interactive Sculpted Translucent White Jellyfish Bell (outer dome + scalloped fluted skirt)
-  const buildJellyBell = (
-    radius: number,
-    height: number,
-    radialRibs: number,
-    isInnerCore: boolean
-  ) => {
-    const segU = isMobile ? 56 : 112;
-    const segV = isMobile ? 42 : 80;
+  // 1B. Shifting Underwater Refracted Light-Shaft Curtain (soft caustic sun/moon beams angling down from the waves!)
+  const rayGeo = new THREE.PlaneGeometry(18, 3.2, 1, 1);
+  const rayMat = new THREE.MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  rayMat.colorNode = Fn(() => {
+    const u = uv();
+    const t = shared.uTime;
+    // Skew horizontal coordinate downward to create oblique refracted underwater light rays
+    const slant = u.x.mul(10.0).add(float(1.0).sub(u.y).mul(1.55));
+    const n1 = mx_fractal_noise_float(vec3(slant.mul(0.75).add(t.mul(0.22)), t.mul(0.14), float(0.5)), 2, 2.0, 0.5);
+    const n2 = sin(slant.mul(2.1).sub(t.mul(0.65)).add(n1.mul(2.8))).mul(0.5).add(0.5);
+    const beam = pow(n2, float(3.2)).mul(smoothstep(float(0.0), float(0.85), u.y)).mul(smoothstep(float(1.0), float(0.88), u.y));
+    const sideMask = smoothstep(float(0.08), float(0.38), u.x).mul(smoothstep(float(0.98), float(0.72), u.x));
+
+    // Subtle shifting chromatic fringe inside the refracted light beams (mostly luminous silver-white!)
+    const disp = sin(slant.mul(1.6).add(t.mul(0.5))).mul(0.5).add(0.5);
+    const beamCol = mix(vec3(0.84, 0.96, 1.0), vec3(0.96, 0.94, 1.0), disp);
+    return vec4(beamCol.mul(beam.mul(sideMask).mul(0.34)), beam.mul(sideMask).mul(0.32));
+  })();
+  const rayMesh = new THREE.Mesh(rayGeo, rayMat);
+  rayMesh.position.set(0.2, waterY - 1.55, -1.25);
+  rayMesh.renderOrder = 1;
+  rayMesh.frustumCulled = false;
+  root.add(rayMesh);
+  disposables.push(rayGeo, rayMat);
+
+  // 2. Multi-Layer Reflective & Translucent Abyssal Jellyfish (5 Nested Optical Layers!)
+  // Predominantly crystalline white at rest -> refracts vivid Identity-style thin-film rainbow colors on touch/activation!
+  const buildJellyBell = (opts: {
+    radius: number;
+    height: number;
+    radialRibs: number;
+    phaseLag: number;
+    baseAlpha: number;
+    rimAlpha: number;
+    hueOffset: number;
+    scallopScale: number;
+    veinStrength: number;
+    renderOrder: number;
+    isGlassShell?: boolean;
+  }) => {
+    const segU = isMobile ? 56 : 116;
+    const segV = isMobile ? 42 : 84;
     const geo = new THREE.BufferGeometry();
     const verts: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
 
     for (let iv = 0; iv <= segV; iv++) {
-      const v = iv / segV; // 0 = crown apex, 1 = scalloped trailing bell rim
-      const theta = v * Math.PI * 0.86;
-      // Graceful organic jellyfish umbrella silhouette: rounded dome flaring softly into scalloped margin
-      const flare = 1.0 + Math.pow(v, 3.2) * 0.24 - Math.pow(v, 6.0) * 0.14;
-      const baseR = Math.sin(theta) * radius * flare;
-      const baseY = Math.cos(theta) * height * 0.72 + (1.0 - v) * height * 0.22 - v * height * 0.12;
+      const v = iv / segV;
+      const theta = v * Math.PI * 0.87;
+      const flare = 1.0 + Math.pow(v, 3.1) * 0.25 - Math.pow(v, 6.0) * 0.14;
+      const baseR = Math.sin(theta) * opts.radius * flare;
+      const baseY =
+        Math.cos(theta) * opts.height * 0.72 + (1.0 - v) * opts.height * 0.22 - v * opts.height * 0.12;
 
       for (let iu = 0; iu <= segU; iu++) {
         const u = iu / segU;
         const phi = u * Math.PI * 2;
-        // Organic radial scalloped lappets along the bell margin
-        const scallopAmp = Math.pow(v, 2.2) * (isInnerCore ? 0.05 : 0.11);
+        const scallopAmp = Math.pow(v, 2.15) * opts.scallopScale;
         const scallop =
           1.0 +
-          Math.sin(phi * radialRibs) * scallopAmp +
-          Math.cos(phi * (radialRibs * 0.5) + 0.7) * scallopAmp * 0.45;
+          Math.sin(phi * opts.radialRibs) * scallopAmp +
+          Math.cos(phi * (opts.radialRibs * 0.5) + 0.7) * scallopAmp * 0.45;
         const r = baseR * scallop;
         const px = Math.cos(phi) * r;
         const pz = Math.sin(phi) * r;
-        const py = baseY + Math.sin(phi * radialRibs) * Math.pow(v, 3.0) * (isInnerCore ? 0.04 : 0.085);
+        const py = baseY + Math.sin(phi * opts.radialRibs) * Math.pow(v, 2.9) * (opts.scallopScale * 0.78);
         verts.push(px, py, pz);
         uvs.push(u, v);
       }
@@ -592,143 +475,269 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     geo.setIndex(indices);
     geo.computeVertexNormals();
 
-    const mat = new THREE.MeshBasicNodeMaterial({
+    const mat = new THREE.MeshPhysicalNodeMaterial({
       transparent: true,
       depthWrite: false,
+      roughness: opts.isGlassShell ? 0.025 : 0.08,
+      metalness: 0.04,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
       side: THREE.DoubleSide,
     });
 
-    // Organic rhythmic jellyfish swimming pulse + direct cursor push/wake + click propulsion contraction!
+    const lag = float(opts.phaseLag);
+    const hueOff = float(opts.hueOffset);
+
     mat.positionNode = Fn(() => {
       const p = positionLocal;
       const uvCoord = uv();
       const t = shared.uTime;
-      const skirt = uvCoord.y; // 0 at apex -> 1 at flowing margin
+      const skirt = uvCoord.y;
 
-      // Rhythmic aquatic swim contraction traveling top-to-bottom down the bell
-      const swimPhase = t.mul(1.65).sub(skirt.mul(2.1));
+      const swimPhase = t.mul(1.62).sub(skirt.mul(2.15)).sub(lag);
       const pulseContract = sin(swimPhase).mul(0.11).add(shared.uPulse.mul(0.22)).mul(skirt);
       const radialExpand = float(1.0).sub(pulseContract);
-      const bobY = sin(t.mul(1.65).sub(0.6)).mul(0.085).add(shared.uPulse.mul(0.16));
+      const bobY = sin(t.mul(1.62).sub(0.6).sub(lag.mul(0.45))).mul(0.085).add(shared.uPulse.mul(0.15));
 
-      // Silky fluid curl wave rippling through the skirt edge
-      const flow = curlFlow(p.mul(1.2).add(vec3(0.0, t.mul(0.32), 0.0))).mul(
-        skirt.mul(skirt).mul(isInnerCore ? 0.08 : 0.16)
+      const flow = curlFlow(p.mul(1.25).add(vec3(0.0, t.mul(0.32), 0.0))).mul(
+        skirt.mul(skirt).mul(opts.isGlassShell ? 0.14 : 0.09)
       );
 
       let displaced = vec3(p.x.mul(radialExpand), p.y.add(bobY), p.z.mul(radialExpand)).add(flow);
 
-      // Direct interactive pointer water-current displacement (user can push, bend, and swirl the jellyfish!)
+      // Interactive pointer fluid push & elastic membrane indentation
       const worldP = displaced.add(vec3(jellyX, jellyY, 0.0));
       const toPtr = worldP.sub(shared.uPointer);
-      const pDist = max(length(toPtr), float(0.25));
-      const ptrField = exp(pDist.mul(pDist).mul(-0.68));
+      const pDist = max(length(toPtr), float(0.24));
+      const ptrField = exp(pDist.mul(pDist).mul(-0.72));
       const ptrPush = toPtr
         .div(pDist)
         .mul(ptrField.mul(float(0.18).add(skirt.mul(0.42))))
-        .add(shared.uPointerVel.mul(ptrField.mul(float(0.04).add(skirt.mul(0.08)))));
+        .add(shared.uPointerVel.mul(ptrField.mul(float(0.045).add(skirt.mul(0.085)))));
 
-      // Click/touch fluid shockwave billowing the bell & skirt
+      // Click/touch traveling harmonic ripple billowing across the glass bell
       const toClick = worldP.sub(shared.uRipplePos);
-      const cDist = max(length(toClick), float(0.28));
+      const cDist = max(length(toClick), float(0.25));
       const clickWave = toClick
         .div(cDist)
-        .mul(sin(cDist.mul(6.0).sub(shared.uRippleAge.mul(11.0))))
-        .mul(exp(cDist.mul(-0.55)))
-        .mul(exp(shared.uRippleAge.mul(-1.25)))
-        .mul(float(0.12).add(skirt.mul(0.24)));
+        .mul(sin(cDist.mul(6.6).sub(shared.uRippleAge.mul(11.8))))
+        .mul(exp(cDist.mul(-0.52)))
+        .mul(exp(shared.uRippleAge.mul(-1.2)))
+        .mul(float(0.14).add(skirt.mul(0.26)));
 
       displaced = displaced.add(ptrPush).add(clickWave);
       return displaced;
     })();
 
-    // Studio-lit translucent opalescent white liquid-glass shading (overhead key + Fresnel rim + subtle aqua caustics)
+    // Identity-bubble-style thin-film optical refraction:
+    // Predominantly luminous liquid-white & glass silver at rest -> bursts into vivid prismatic rainbow refraction when touched or activated!
+    const evalActivation = Fn(() => {
+      const ptrDist = length(positionWorld.sub(shared.uPointer));
+      const ptrLocal = exp(ptrDist.mul(ptrDist).mul(-0.88));
+      const ptrVelBoost = clamp(length(shared.uPointerVel).mul(0.18), float(0.0), float(0.65));
+      const cDist = length(positionWorld.sub(shared.uRipplePos));
+      const clickRing = pow(max(float(0.0), sin(cDist.mul(6.0).sub(shared.uRippleAge.mul(10.5)))), float(2.0))
+        .mul(exp(cDist.mul(-0.42)))
+        .mul(exp(shared.uRippleAge.mul(-0.85)));
+      return clamp(
+        ptrLocal.mul(float(0.75).add(ptrVelBoost)).add(clickRing.mul(1.35)).add(shared.uPulse.mul(0.85)),
+        float(0.0),
+        float(1.0)
+      );
+    });
+
+    const evalThinFilm = Fn(() => {
+      const viewDot = saturate(abs(dot(normalView, positionViewDirection)));
+      const fresnel = pow(viewDot.oneMinus(), float(opts.isGlassShell ? 2.35 : 1.75));
+      const swirl = mx_fractal_noise_float(
+        positionLocal.mul(1.85).add(vec3(shared.uTime.mul(0.16), shared.uTime.mul(-0.12), hueOff.mul(3.5))),
+        3,
+        2.0,
+        0.5
+      );
+      const act = evalActivation();
+      // Film optical thickness shifts live under touch/ripple activation just like the Identity bubbles!
+      const filmThickness = float(1.18)
+        .add(swirl.mul(0.48))
+        .add(viewDot.mul(0.95))
+        .add(act.mul(1.45))
+        .add(hueOff);
+      const phase = filmThickness.mul(6.28318);
+      const rainbow = vec3(
+        cos(phase).mul(0.5).add(0.5),
+        cos(phase.add(2.094)).mul(0.5).add(0.5),
+        cos(phase.add(4.188)).mul(0.5).add(0.5)
+      );
+      return vec4(rainbow, fresnel);
+    });
+
+    const film = evalThinFilm();
+    const actLevel = evalActivation();
+
     mat.colorNode = Fn(() => {
       const uvCoord = uv();
-      const t = shared.uTime;
-      const nW = normalWorld.normalize();
-      const vDir = cameraPosition.sub(positionWorld).normalize();
-      const ndv = abs(dot(nW, vDir));
-
-      const fresnel = pow(float(1.0).sub(ndv), float(1.75));
-      const rimSharp = pow(float(1.0).sub(ndv), float(3.4));
-
-      // Overhead underwater key light & soft side fill lighting
-      const keyDir = vec3(0.25, 0.92, 0.35).normalize();
-      const fillDir = vec3(-0.72, 0.25, 0.65).normalize();
-      const keyLit = clamp(dot(nW, keyDir).mul(0.5).add(0.5), float(0.0), float(1.0));
-      const fillLit = clamp(dot(nW, fillDir).mul(0.5).add(0.5), float(0.0), float(1.0));
-
-      // Specular glass-silk highlight catching the water light above
-      const halfVec = keyDir.add(vDir).normalize();
-      const spec = pow(max(float(0.0), abs(dot(nW, halfVec))), float(28.0));
-
-      // Fine luminous bioluminescent radial canal veins running down the translucent white bell
-      const veins = pow(abs(sin(uvCoord.x.mul(Math.PI * 2 * radialRibs * 0.5))), float(6.0))
-        .mul(smoothstep(float(0.05), float(0.75), uvCoord.y))
-        .mul(0.32);
-
-      // Subtle moving underwater caustic shimmer dancing across the crown
-      const caustic = pow(
-        sin(uvCoord.x.mul(18.0).add(t.mul(1.6))).mul(cos(uvCoord.y.mul(12.0).sub(t.mul(1.2)))).mul(0.5).add(0.5),
-        float(3.0)
-      ).mul(0.18);
-
-      // Cursor bioluminescent proximity excitation (glows softly right where the user touches/hovers!)
-      const ptrDist = length(positionWorld.sub(shared.uPointer));
-      const ptrGlow = exp(ptrDist.mul(ptrDist).mul(-0.9));
-
-      const purePearl = vec3(0.97, 0.985, 1.0);
-      const iceAqua = vec3(0.68, 0.92, 0.98);
-      const warmIvory = vec3(1.0, 0.96, 0.91);
-
-      const baseTone = mix(iceAqua, purePearl, keyLit.mul(0.72).add(0.28));
-      const innerTint = isInnerCore ? warmIvory.mul(0.28) : vec3(0.0, 0.0, 0.0);
-
-      return baseTone
-        .mul(float(0.45).add(fresnel.mul(0.85)).add(fillLit.mul(0.22)))
-        .add(purePearl.mul(rimSharp.mul(0.95).add(spec.mul(0.9)).add(veins).add(caustic)))
-        .add(iceAqua.mul(ptrGlow.mul(0.52).add(shared.uPulse.mul(0.38))))
-        .add(innerTint);
+      const pureWhite = vec3(0.98, 0.992, 1.0);
+      const silverIce = vec3(0.84, 0.94, 0.99);
+      const basePearl = mix(silverIce, pureWhite, smoothstep(float(0.9), float(0.1), uvCoord.y));
+      // Whisper-subtle pearl-prism at rest (0.14) -> vivid thin-film rainbow refraction on touch/click (0.86)!
+      const prismMix = float(0.14).add(actLevel.mul(0.76));
+      return vec4(mix(basePearl, film.rgb, prismMix), float(1.0));
     })();
 
     mat.opacityNode = Fn(() => {
       const uvCoord = uv();
-      const nW = normalWorld.normalize();
-      const vDir = cameraPosition.sub(positionWorld).normalize();
-      const ndv = abs(dot(nW, vDir));
-      const fresnel = pow(float(1.0).sub(ndv), float(1.35));
       const marginFade = smoothstep(float(1.0), float(0.88), uvCoord.y);
-      const crownSoft = smoothstep(float(0.0), float(0.08), uvCoord.y).mul(0.25).add(0.75);
-      const baseAlpha = isInnerCore ? float(0.22) : float(0.16);
-      const rimAlpha = isInnerCore ? float(0.52) : float(0.64);
+      const crownSoft = smoothstep(float(0.0), float(0.06), uvCoord.y).mul(0.2).add(0.8);
+      const sharpF = pow(film.a, float(opts.isGlassShell ? 1.25 : 1.0));
       return clamp(
-        baseAlpha.add(fresnel.mul(rimAlpha)).mul(marginFade).mul(crownSoft),
+        float(opts.baseAlpha)
+          .add(sharpF.mul(opts.rimAlpha))
+          .add(actLevel.mul(0.14))
+          .mul(marginFade)
+          .mul(crownSoft),
         float(0.0),
-        float(0.86)
+        float(0.88)
       );
+    })();
+
+    mat.emissiveNode = Fn(() => {
+      const uvCoord = uv();
+      const t = shared.uTime;
+      const nW = normalize(normalWorld);
+      const pureWhite = vec3(0.99, 0.995, 1.0);
+
+      // Twin crisp liquid-glass specular reflections catching the shifting water surface overhead
+      const specTop = pow(saturate(dot(nW, normalize(vec3(-0.34, 0.84, 0.42)))), float(52.0));
+      const specSide = pow(saturate(dot(nW, normalize(vec3(0.58, 0.56, 0.58)))), float(28.0));
+
+      // Shifting underwater caustic patterns refracting across the translucent white dome
+      const caustic = pow(
+        sin(uvCoord.x.mul(16.0).add(t.mul(1.55)))
+          .mul(cos(uvCoord.y.mul(11.0).sub(t.mul(1.15))))
+          .mul(0.5)
+          .add(0.5),
+        float(3.0)
+      ).mul(0.22);
+
+      // Fine luminous bioluminescent radial canal veins
+      const veins = pow(abs(sin(uvCoord.x.mul(Math.PI * 2 * opts.radialRibs * 0.5))), float(7.0))
+        .mul(smoothstep(float(0.06), float(0.76), uvCoord.y))
+        .mul(opts.veinStrength);
+
+      // Richer spectral saturation specifically on touch/click activation (keeping resting bell serene luminous white!)
+      const vividPrism = pow(clamp(film.rgb, float(0.02), float(1.0)), float(1.45));
+      const prismCol = mix(pureWhite, vividPrism, float(0.14).add(actLevel.mul(0.86)));
+      return pureWhite
+        .mul(film.a.mul(0.56).add(specTop.mul(1.85)).add(specSide.mul(0.95)).add(veins).add(caustic))
+        .add(prismCol.mul(film.a.mul(actLevel.mul(1.55)).add(actLevel.mul(0.52))));
     })();
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(jellyX, jellyY, 0.0);
-    mesh.renderOrder = isInnerCore ? 2 : 4;
+    mesh.renderOrder = opts.renderOrder;
     root.add(mesh);
     disposables.push(geo, mat);
   };
 
-  // Outer silky translucent umbrella bell + inner warm-pearlescent glowing mantle dome
-  buildJellyBell(1.22, 1.06, 12, false);
-  buildJellyBell(0.82, 0.78, 8, true);
+  // Layer 1: Crystal-clear blown-glass outer exumbrella dome (sharpest Fresnel & specular window reflections!)
+  buildJellyBell({
+    radius: 1.28,
+    height: 1.12,
+    radialRibs: 16,
+    phaseLag: 0.0,
+    baseAlpha: 0.045,
+    rimAlpha: 0.78,
+    hueOffset: 0.05,
+    scallopScale: 0.095,
+    veinStrength: 0.22,
+    renderOrder: 5,
+    isGlassShell: true,
+  });
 
-  // 3. Flowing Ruffled Translucent White Oral Arms & Trailing Gossamer Tentacle Ribbons
-  const armCount = isMobile ? 8 : 12;
+  // Layer 2: Mid-bell fluted translucent organza mesoglea veil (slightly phase-lagged ripple!)
+  buildJellyBell({
+    radius: 1.04,
+    height: 0.94,
+    radialRibs: 12,
+    phaseLag: 0.34,
+    baseAlpha: 0.075,
+    rimAlpha: 0.62,
+    hueOffset: 0.34,
+    scallopScale: 0.072,
+    veinStrength: 0.36,
+    renderOrder: 4,
+  });
+
+  // Layer 3: Inner subumbrella reflective liquid-crystal chamber
+  buildJellyBell({
+    radius: 0.74,
+    height: 0.7,
+    radialRibs: 8,
+    phaseLag: 0.62,
+    baseAlpha: 0.12,
+    rimAlpha: 0.56,
+    hueOffset: 0.66,
+    scallopScale: 0.045,
+    veinStrength: 0.28,
+    renderOrder: 3,
+    isGlassShell: true,
+  });
+
+  // Layer 4: Sculpted 4-Lobe Translucent Moon-Jelly Gonad Clover Core (deep inside the bell crown!)
+  const cloverMat = new THREE.MeshPhysicalNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.08,
+    metalness: 0.04,
+    clearcoat: 1.0,
+  });
+  cloverMat.positionNode = Fn(() => {
+    const t = shared.uTime;
+    const bobY = sin(t.mul(1.62).sub(0.85)).mul(0.085).add(shared.uPulse.mul(0.14));
+    const breathe = float(1.0).add(sin(t.mul(1.62).sub(0.4)).mul(0.06)).add(shared.uPulse.mul(0.12));
+    return vec3(positionLocal.x.mul(breathe), positionLocal.y.add(bobY), positionLocal.z.mul(breathe));
+  })();
+  cloverMat.colorNode = Fn(() => {
+    const viewDot = saturate(abs(dot(normalView, positionViewDirection)));
+    const fres = pow(viewDot.oneMinus(), float(1.6));
+    const ptrDist = length(positionWorld.sub(shared.uPointer));
+    const act = clamp(exp(ptrDist.mul(ptrDist).mul(-0.9)).add(shared.uPulse.mul(0.8)), float(0.0), float(1.0));
+    const phase = viewDot.mul(4.0).add(shared.uTime.mul(0.3)).add(act.mul(2.5));
+    const prism = vec3(
+      cos(phase).mul(0.5).add(0.5),
+      cos(phase.add(2.094)).mul(0.5).add(0.5),
+      cos(phase.add(4.188)).mul(0.5).add(0.5)
+    );
+    const pearlCore = vec3(1.0, 0.985, 0.96);
+    return vec4(mix(pearlCore, prism, float(0.14).add(act.mul(0.68))), float(0.32).add(fres.mul(0.48)));
+  })();
+  cloverMat.emissiveNode = Fn(() => {
+    const ptrDist = length(positionWorld.sub(shared.uPointer));
+    const act = clamp(exp(ptrDist.mul(ptrDist).mul(-0.9)).add(shared.uPulse.mul(0.8)), float(0.0), float(1.0));
+    return mix(vec3(0.96, 0.98, 1.0), vec3(0.85, 0.95, 1.0), act).mul(float(0.42).add(act.mul(0.55)));
+  })();
+  disposables.push(cloverMat);
+
+  const cloverGeo = new THREE.TorusGeometry(0.175, 0.048, 14, 32);
+  disposables.push(cloverGeo);
+  for (let lobe = 0; lobe < 4; lobe++) {
+    const ang = (lobe / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const m = new THREE.Mesh(cloverGeo, cloverMat);
+    m.position.set(jellyX + Math.cos(ang) * 0.24, jellyY + 0.36, Math.sin(ang) * 0.24);
+    m.rotation.set(Math.PI * 0.5 + Math.sin(ang) * 0.24, 0, Math.cos(ang) * 0.24);
+    m.renderOrder = 2;
+    root.add(m);
+  }
+
+  // Layer 5: 16 Layered Flowing Translucent White Oral Arms & Hair-Thin Refractive Tentacles
+  const armCount = isMobile ? 10 : 16;
   const rng = makeRng(219);
   for (let a = 0; a < armCount; a++) {
     const isOralFrill = a < 4;
     const angle = (a / armCount) * Math.PI * 2 + (isOralFrill ? 0.35 : 0.0);
-    const rootRad = isOralFrill ? 0.22 + rng() * 0.14 : 0.62 + rng() * 0.38;
-    const lengthArm = isOralFrill ? 1.55 + rng() * 0.45 : 1.75 + rng() * 0.72;
-    const widthBase = isOralFrill ? 0.36 : 0.095 + rng() * 0.06;
+    const rootRad = isOralFrill ? 0.22 + rng() * 0.14 : 0.58 + rng() * 0.5;
+    const lengthArm = isOralFrill ? 1.62 + rng() * 0.45 : 1.8 + rng() * 0.78;
+    const widthBase = isOralFrill ? 0.38 : 0.075 + rng() * 0.055;
     const segY = isMobile ? 28 : 44;
     const segX = isOralFrill ? 12 : 6;
     const phaseOff = rng() * Math.PI * 2;
@@ -744,22 +753,21 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     const tz = Math.cos(angle);
 
     for (let iy = 0; iy <= segY; iy++) {
-      const v = iy / segY; // 0 = attached under bell, 1 = delicate trailing tip
+      const v = iy / segY;
       const taper = isOralFrill
-        ? Math.sin(v * Math.PI * 0.85 + 0.15) * (1.0 - v * 0.55)
-        : 1.0 - v * 0.78;
+        ? Math.sin(v * Math.PI * 0.85 + 0.15) * (1.0 - v * 0.52)
+        : 1.0 - v * 0.8;
       const halfW = widthBase * taper;
-      const driftX = Math.sin(v * 3.8 + phaseOff) * (isOralFrill ? 0.18 : 0.24) * v;
+      const driftX = Math.sin(v * 3.8 + phaseOff) * (isOralFrill ? 0.18 : 0.25) * v;
       const driftZ = Math.cos(v * 3.2 - phaseOff) * (isOralFrill ? 0.16 : 0.22) * v;
       const cy = -0.05 - v * lengthArm;
 
       for (let ix = 0; ix <= segX; ix++) {
-        const u = ix / segX; // 0..1 across ribbon width
+        const u = ix / segX;
         const side = (u - 0.5) * 2.0;
-        // Ruffled organic silk folds along oral-arm edges
         const ruffle = isOralFrill
-          ? Math.sin(v * 16.0 + phaseOff) * side * side * 0.09
-          : Math.sin(v * 10.0 + phaseOff) * side * 0.025;
+          ? Math.sin(v * 18.0 + phaseOff) * side * side * 0.1
+          : Math.sin(v * 11.0 + phaseOff) * side * 0.025;
         const px = rx0 + driftX + tx * (side * halfW) + Math.cos(angle) * ruffle;
         const pz = rz0 + driftZ + tz * (side * halfW) + Math.sin(angle) * ruffle;
         const py = cy + Math.cos(v * 14.0 + side * 2.0 + phaseOff) * (isOralFrill ? 0.035 : 0.012);
@@ -793,63 +801,68 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
       const p = positionLocal;
       const uvCoord = uv();
       const t = shared.uTime;
-      const v = uvCoord.y; // 0 at root -> 1 at free-flowing tip
+      const v = uvCoord.y;
 
-      // Graceful trailing underwater wave lagging behind the bell's swim cycle
-      const swayX = sin(t.mul(1.65).sub(v.mul(3.4)).add(phaseOff)).mul(0.22).mul(v);
-      const swayZ = cos(t.mul(1.35).sub(v.mul(2.9)).sub(phaseOff)).mul(0.18).mul(v);
-      const bobY = sin(t.mul(1.65).sub(0.6)).mul(0.085).add(shared.uPulse.mul(0.14));
+      const swayX = sin(t.mul(1.62).sub(v.mul(3.4)).add(phaseOff)).mul(0.22).mul(v);
+      const swayZ = cos(t.mul(1.32).sub(v.mul(2.9)).sub(phaseOff)).mul(0.18).mul(v);
+      const bobY = sin(t.mul(1.62).sub(0.6)).mul(0.085).add(shared.uPulse.mul(0.14));
 
       const basePos = vec3(p.x.add(swayX), p.y.add(bobY), p.z.add(swayZ));
 
-      // Direct interactive water-drag: cursor parts and sweeps the trailing ribbons smoothly!
       const worldP = basePos.add(vec3(jellyX, jellyY, 0.0));
       const toPtr = worldP.sub(shared.uPointer);
       const pDist = max(length(toPtr), float(0.22));
       const ptrField = exp(pDist.mul(pDist).mul(-0.62)).mul(v);
       const ptrSweep = toPtr
         .div(pDist)
-        .mul(ptrField.mul(0.68))
-        .add(shared.uPointerVel.mul(ptrField.mul(0.14)));
+        .mul(ptrField.mul(0.72))
+        .add(shared.uPointerVel.mul(ptrField.mul(0.15)));
 
-      // Click turbulence kick ripples down the arms
       const toClick = worldP.sub(shared.uRipplePos);
       const cDist = max(length(toClick), float(0.25));
       const clickKick = toClick
         .div(cDist)
-        .mul(sin(cDist.mul(5.5).sub(shared.uRippleAge.mul(10.5))))
+        .mul(sin(cDist.mul(5.8).sub(shared.uRippleAge.mul(11.0))))
         .mul(exp(cDist.mul(-0.5)))
         .mul(exp(shared.uRippleAge.mul(-1.15)))
-        .mul(v.mul(0.32));
+        .mul(v.mul(0.35));
 
       return basePos.add(ptrSweep).add(clickKick);
     })();
 
     mat.colorNode = Fn(() => {
       const uvCoord = uv();
-      const nW = normalWorld.normalize();
-      const vDir = cameraPosition.sub(positionWorld).normalize();
+      const nW = normalize(normalWorld);
+      const vDir = normalize(cameraPosition.sub(positionWorld));
       const ndv = abs(dot(nW, vDir));
-      const silkEdge = pow(float(1.0).sub(ndv), float(1.1));
+      const silkEdge = pow(float(1.0).sub(ndv), float(1.25));
       const ptrDist = length(positionWorld.sub(shared.uPointer));
-      const ptrGlow = exp(ptrDist.mul(ptrDist).mul(-0.95));
+      const act = clamp(exp(ptrDist.mul(ptrDist).mul(-0.9)).add(shared.uPulse.mul(0.8)), float(0.0), float(1.0));
 
-      const pearl = vec3(0.95, 0.98, 1.0);
-      const aqua = vec3(0.65, 0.92, 0.98);
+      const phase = uvCoord.y.mul(5.5).add(ndv.mul(3.0)).add(shared.uTime.mul(0.4)).add(float(phaseOff));
+      const prism = vec3(
+        cos(phase).mul(0.5).add(0.5),
+        cos(phase.add(2.094)).mul(0.5).add(0.5),
+        cos(phase.add(4.188)).mul(0.5).add(0.5)
+      );
+
+      const pureWhite = vec3(0.97, 0.99, 1.0);
+      const iceSilver = vec3(0.78, 0.94, 0.99);
       const edgeRibbon = smoothstep(float(0.0), float(0.5), abs(uvCoord.x.sub(0.5)).mul(2.0));
+      const baseSilk = mix(pureWhite, iceSilver, uvCoord.y.mul(0.35));
 
-      return mix(pearl, aqua, uvCoord.y.mul(0.38))
-        .mul(float(0.55).add(silkEdge.mul(0.65)).add(edgeRibbon.mul(0.35)))
-        .add(aqua.mul(ptrGlow.mul(0.45).add(shared.uPulse.mul(0.32))));
+      return mix(baseSilk, prism, float(0.1).add(act.mul(0.72)))
+        .mul(float(0.58).add(silkEdge.mul(0.68)).add(edgeRibbon.mul(0.38)))
+        .add(prism.mul(act.mul(0.52)));
     })();
 
     mat.opacityNode = Fn(() => {
       const uvCoord = uv();
       const edgeSoft = sin(uvCoord.x.mul(Math.PI));
       const tipFade = smoothstep(float(1.0), float(0.62), uvCoord.y);
-      const rootFade = smoothstep(float(0.0), float(0.12), uvCoord.y);
-      const baseOpa = isOralFrill ? float(0.42) : float(0.32);
-      return clamp(edgeSoft.mul(tipFade).mul(rootFade).mul(baseOpa), float(0.0), float(0.56));
+      const rootFade = smoothstep(float(0.0), float(0.1), uvCoord.y);
+      const baseOpa = isOralFrill ? float(0.4) : float(0.3);
+      return clamp(edgeSoft.mul(tipFade).mul(rootFade).mul(baseOpa), float(0.0), float(0.55));
     })();
 
     const mesh = new THREE.Mesh(geo, mat);
@@ -859,7 +872,7 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     disposables.push(geo, mat);
   }
 
-  // 4. Crisp Refractive Underwater Bubbles + Interactive Click/Touch Turbulent Burst (zero scattershot dots!)
+  // 4. Crisp Refractive Prismatic Underwater Bubbles + Interactive Click/Touch Turbulent Burst
   const bubbleCount = isMobile ? 550 : 1200;
   const quad = new THREE.PlaneGeometry(2, 2);
   const bubGeo = new THREE.InstancedBufferGeometry();
@@ -869,12 +882,11 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
   bubGeo.instanceCount = bubbleCount;
 
   const bPos = new Float32Array(bubbleCount * 3);
-  const bMeta = new Float32Array(bubbleCount * 3); // x: size, y: riseSpeed, z: phase / burst flag (>=1 = click burst)
+  const bMeta = new Float32Array(bubbleCount * 3);
 
   for (let i = 0; i < bubbleCount; i++) {
     const isBurst = i >= Math.floor(bubbleCount * 0.45);
     if (isBurst) {
-      // Interactive click/touch bubble burst erupting directly from click/touch point
       const a = rng() * Math.PI * 2;
       const rad = Math.pow(rng(), 0.72) * 1.1;
       bPos[i * 3] = Math.cos(a) * rad;
@@ -884,9 +896,8 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
       bMeta[i * 3 + 1] = 0.72 + rng() * 1.25;
       bMeta[i * 3 + 2] = 1.0 + rng() * 6.28;
     } else {
-      // Delicate ambient rising bubbles drifting softly around the jellyfish silhouette & waterline
       const side = rng() < 0.5 ? -1 : 1;
-      const bx = jellyX + side * (0.45 + rng() * 1.25) + (rng() - 0.5) * 0.35;
+      const bx = jellyX + side * (0.42 + rng() * 1.32) + (rng() - 0.5) * 0.35;
       const by = -1.2 + rng() * 2.55;
       const bz = (rng() - 0.5) * 0.95;
       bPos[i * 3] = bx;
@@ -915,13 +926,11 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
 
     const isBurst = smoothstep(float(0.99), float(1.01), meta.z);
 
-    // Ambient bubbles float gently upward to the waterline meniscus
     const span = float(2.55);
     const ambRise = fract(base.y.add(1.2).add(t.mul(meta.y)).div(span)).mul(span).sub(1.2);
     const ambWobbleX = sin(t.mul(2.2).add(meta.z.mul(18.0)).add(ambRise.mul(3.6))).mul(0.06);
     const ambPos = vec3(base.x.add(ambWobbleX), ambRise, base.z);
 
-    // Click/touch bubble eruption rising from uRipplePos
     const age = shared.uRippleAge;
     const burstRise = age.mul(meta.y.mul(1.2));
     const swirlAng = age.mul(3.2).add(meta.z);
@@ -952,9 +961,15 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     const r = length(q);
     const rim = smoothstep(float(0.46), float(0.88), r).mul(smoothstep(float(1.0), float(0.88), r));
     const specDot = exp(dot(q.sub(vec2(-0.3, 0.34)), q.sub(vec2(-0.3, 0.34))).mul(-28.0));
-    const aquaTint = vec3(0.72, 0.95, 1.0);
+    const prismAng = q.x.mul(2.8).add(q.y.mul(2.2)).add(shared.uTime.mul(1.2));
+    const prismRim = vec3(
+      cos(prismAng).mul(0.5).add(0.5),
+      cos(prismAng.add(2.094)).mul(0.5).add(0.5),
+      cos(prismAng.add(4.188)).mul(0.5).add(0.5)
+    );
+    const aquaWhite = mix(vec3(0.82, 0.96, 1.0), prismRim, float(0.24).add(shared.uPulse.mul(0.55)));
     const whiteSpec = vec3(1.0, 1.0, 1.0);
-    return aquaTint.mul(rim.mul(1.15)).add(whiteSpec.mul(specDot.mul(1.9)));
+    return aquaWhite.mul(rim.mul(1.2)).add(whiteSpec.mul(specDot.mul(2.0)));
   })();
 
   bubMat.opacityNode = Fn(() => {
@@ -962,103 +977,17 @@ function buildWorld02OriginTerrain(shared: SharedUniforms, isMobile: boolean) {
     const r = length(q);
     const rim = smoothstep(float(0.38), float(0.88), r).mul(smoothstep(float(1.0), float(0.9), r));
     const specDot = exp(dot(q.sub(vec2(-0.3, 0.34)), q.sub(vec2(-0.3, 0.34))).mul(-24.0));
-    const fill = smoothstep(float(0.95), float(0.1), r).mul(0.12);
-    return clamp(rim.mul(0.8).add(specDot.mul(0.94)).add(fill), float(0.0), float(1.0));
+    const fill = smoothstep(float(0.95), float(0.1), r).mul(0.11);
+    return clamp(rim.mul(0.82).add(specDot.mul(0.95)).add(fill), float(0.0), float(1.0));
   })();
 
   const bubbleMesh = new THREE.Mesh(bubGeo, bubMat);
   bubbleMesh.frustumCulled = false;
-  bubbleMesh.renderOrder = 5;
+  bubbleMesh.renderOrder = 6;
   root.add(bubbleMesh);
   disposables.push(quad, bubGeo, bubMat);
 
-  return { root, elementCount: 28000, disposables };
-}
-
-/**
- * WORLD 03 — VENTURES: "STIPPLED SILK-WAVE CURTAIN" (inspired by vertical_abstract_flowing 2492dc24)
- * 52,000 razor-fine glittering 3DGS micro-particles woven into 3 dramatic soaring
- * silk-ribbon ocean waves transitioning from midnight sapphire -> electric magenta -> molten copper gold
- * with true per-particle Circle-of-Confusion optical bokeh.
- */
-function buildWorld02SilkWave(shared: SharedUniforms, isMobile: boolean) {
-  const root = new THREE.Group();
-  const count = isMobile ? 22000 : 52000;
-  const rng = makeRng(202);
-
-  const pos = new Float32Array(count * 3);
-  const col = new Float32Array(count * 3);
-  const scl = new Float32Array(count * 2);
-  const opa = new Float32Array(count);
-  const phs = new Float32Array(count);
-
-  const cSapphire = new THREE.Color('#0a2ea6');
-  const cIceCyan = new THREE.Color('#2894ff');
-  const cMagenta = new THREE.Color('#db1498');
-  const cCopper = new THREE.Color('#ff4e1a');
-  const cWarmGold = new THREE.Color('#ffbc5c');
-  const tmp = new THREE.Color();
-
-  for (let i = 0; i < count; i++) {
-    const layer = i % 3;
-    const u = rng();
-    const v = rng();
-
-    const x = (u - 0.5) * 4.5 + (layer - 1) * 0.24;
-    const zBase = (v - 0.5) * 3.8 + (layer - 1) * 0.42;
-
-    // Dramatic sweeping silk wave crest & trough folding like 2492dc24
-    const fold =
-      Math.sin(x * 1.48 + zBase * 0.88 + layer * 0.65) * 0.96 +
-      Math.cos(x * 2.55 - zBase * 1.65) * 0.38 +
-      Math.sin(zBase * 2.1 + x * 0.72) * 0.28;
-
-    const y = fold + (rng() - 0.5) * 0.04;
-
-    pos[i * 3] = x;
-    pos[i * 3 + 1] = y;
-    pos[i * 3 + 2] = zBase;
-
-    // Diagonal sweep: midnight sapphire upper-left -> vivid ultraviolet magenta middle -> molten copper-gold crest
-    const grad = Math.max(0, Math.min(1, u * 0.56 + (1 - v) * 0.44 + fold * 0.14));
-    if (grad < 0.36) {
-      tmp.copy(cSapphire).lerp(cIceCyan, (grad / 0.36) * 0.78);
-    } else if (grad < 0.66) {
-      tmp.copy(cIceCyan).lerp(cMagenta, (grad - 0.36) / 0.3);
-    } else {
-      tmp.copy(cMagenta).lerp(cCopper, (grad - 0.66) / 0.34);
-      if (fold > 0.6 && rng() > 0.45) tmp.lerp(cWarmGold, 0.7).multiplyScalar(1.22);
-    }
-
-    // Restrained energy per stipple so dense overlapping folds keep rich jewel saturation without white-out
-    const isGlint = rng() > 0.86;
-    const s = isGlint ? 0.017 + rng() * 0.014 : 0.01 + rng() * 0.01;
-    scl[i * 2] = s;
-    scl[i * 2 + 1] = s;
-    opa[i] = isGlint ? 0.44 : 0.14 + rng() * 0.18;
-
-    col[i * 3] = tmp.r;
-    col[i * 3 + 1] = tmp.g;
-    col[i * 3 + 2] = tmp.b;
-    phs[i] = u * 8.0 + v * 5.0;
-  }
-
-  const splats = createOpticalSplatLayer({
-    count,
-    positions: pos,
-    colors: col,
-    scales: scl,
-    opacities: opa,
-    phases: phs,
-    blending: THREE.AdditiveBlending,
-    ...shared,
-    curlAmp: 0.12,
-    wakeAmp: 0.52,
-    bokehGain: 2.7,
-    sharpness: 6.0,
-  });
-  root.add(splats.mesh);
-  return { root, elementCount: count, disposables: [splats] };
+  return { root, elementCount: 34000, disposables };
 }
 
 /**
@@ -1717,7 +1646,9 @@ function buildWorld06LiquidMercury(shared: SharedUniforms, isMobile: boolean) {
 
 export function createLivingWorlds(
   isMobile: boolean,
-  initialChapter = 0
+  initialChapter = 0,
+  isWebGPU = true,
+  bioSoundHooks?: BioSculptureSoundHooks
 ): LivingWorldsHandle {
   const group = new THREE.Group();
 
@@ -1733,26 +1664,55 @@ export function createLivingWorlds(
     uFocusZ: uniform(0),
   };
 
-  const worlds = [
-    buildWorld01NebulaBloom(shared, isMobile),
-    buildWorld02OriginTerrain(shared, isMobile),
-    buildWorld04ChromaticEcho(shared, isMobile),
-    buildWorld02SilkWave(shared, isMobile),
-    buildWorld03FibrousRidge(shared, isMobile),
-    buildWorld06LiquidMercury(shared, isMobile),
-  ];
+  interface BasicWorldEntry {
+    root: THREE.Group;
+    elementCount: number;
+    disposables: Array<{ dispose: () => void }>;
+  }
 
-  const worldCount = worlds.length;
+  const worldCount = 6;
+  const worlds: Array<BasicWorldEntry | null> = Array.from({ length: worldCount }, () => null);
+  let identityWorld: BioSculptureHandle | null = null;
+  let bioWorld: BioSculptureHandle | null = null;
+
   const startIdx = ((initialChapter % worldCount) + worldCount) % worldCount;
-  const scales = worlds.map((_, idx) => (idx === startIdx ? 1 : 0));
+  const scales: number[] = Array.from({ length: worldCount }, () => 0);
   let activeChapter = startIdx;
   let pulseEnergy = 0;
 
-  worlds.forEach((w, idx) => {
-    w.root.scale.setScalar(idx === startIdx ? 1 : 0.001);
-    w.root.visible = idx === startIdx;
-    group.add(w.root);
-  });
+  const isWorldBuilt = (index: number): boolean => {
+    const idx = ((index % worldCount) + worldCount) % worldCount;
+    return worlds[idx] !== null;
+  };
+
+  const ensureWorld = (index: number) => {
+    const idx = ((index % worldCount) + worldCount) % worldCount;
+    if (worlds[idx]) return;
+
+    let created: BasicWorldEntry;
+    if (idx === 0) {
+      identityWorld = createIdentityRelicWorld(isMobile, isWebGPU, bioSoundHooks);
+      created = identityWorld;
+    } else if (idx === 1) {
+      created = buildWorld02OriginTerrain(shared, isMobile);
+    } else if (idx === 2) {
+      created = buildWorld04ChromaticEcho(shared, isMobile);
+    } else if (idx === 3) {
+      bioWorld = createBioSculptureWorld(isMobile, isWebGPU, bioSoundHooks);
+      created = bioWorld;
+    } else if (idx === 4) {
+      created = buildWorld03FibrousRidge(shared, isMobile);
+    } else {
+      created = buildWorld06LiquidMercury(shared, isMobile);
+    }
+
+    worlds[idx] = created;
+    const isActive = idx === activeChapter && !customLayer;
+    scales[idx] = isActive ? 0.92 : 0;
+    created.root.scale.setScalar(isActive ? 0.92 : 0.001);
+    created.root.visible = isActive;
+    group.add(created.root);
+  };
 
   // Optional custom dropped photo/sketch or `.splat` 3DGS capture layer
   let customLayer: ReturnType<typeof createOpticalSplatLayer> | null = null;
@@ -1773,6 +1733,24 @@ export function createLivingWorlds(
     shared.uRippleAge.value = 0.0;
   };
 
+  const tryGrabInteractable = (worldRay: THREE.Ray): boolean => {
+    if (customLayer) return false;
+    if (activeChapter === 0 && identityWorld) return identityWorld.tryGrabBubble(worldRay);
+    if (activeChapter === 3 && bioWorld) return bioWorld.tryGrabBubble(worldRay);
+    return false;
+  };
+
+  const releaseInteractable = () => {
+    identityWorld?.releaseBubble();
+    bioWorld?.releaseBubble();
+  };
+
+  const triggerClickRay = (worldRay: THREE.Ray) => {
+    if (customLayer) return;
+    if (activeChapter === 0) identityWorld?.triggerClick(worldRay);
+    else if (activeChapter === 3) bioWorld?.triggerClick(worldRay);
+  };
+
   const mountCustomLayer = (layer: ReturnType<typeof createOpticalSplatLayer>, count: number) => {
     if (customLayer) {
       group.remove(customLayer.mesh);
@@ -1783,7 +1761,7 @@ export function createLivingWorlds(
     customLayer = layer;
     group.add(customLayer.mesh);
     worlds.forEach((w) => {
-      w.root.visible = false;
+      if (w) w.root.visible = false;
     });
     pulseEnergy = 0.85;
   };
@@ -1972,17 +1950,22 @@ export function createLivingWorlds(
       customCount = 0;
     }
     worlds.forEach((w, idx) => {
-      w.root.visible = idx === activeChapter;
+      if (w) w.root.visible = idx === activeChapter;
     });
   };
 
   const update = (
+    renderer: THREE.WebGPURenderer,
+    useWebGPU: boolean,
     time: number,
     dt: number,
     camera: THREE.Camera,
     pointerWorld: THREE.Vector3,
     pointerVel: THREE.Vector3,
-    pointerNdc: THREE.Vector2
+    pointerNdc: THREE.Vector2,
+    worldRay: THREE.Ray,
+    pointerActive: boolean,
+    isDraggingInteractable: boolean
   ) => {
     camera.updateMatrixWorld();
     const m = camera.matrixWorld.elements;
@@ -2006,6 +1989,7 @@ export function createLivingWorlds(
     const ease = 1 - Math.exp(-dt * 4.8);
     for (let i = 0; i < worlds.length; i++) {
       const w = worlds[i];
+      if (!w) continue;
       const target = i === activeChapter ? 1.0 : 0.0;
       scales[i] += (target - scales[i]) * ease;
       const s = scales[i];
@@ -2020,8 +2004,13 @@ export function createLivingWorlds(
 
       // Signature living motion tailored to each world's personality
       if (i === 0) {
-        w.root.rotation.y = time * 0.1 + pointerNdc.x * 0.38;
-        w.root.rotation.x = Math.sin(time * 0.32) * 0.18 + pointerNdc.y * 0.25;
+        // Identity — Cobalt Obsidian
+        w.root.rotation.set(
+          0.08 + Math.sin(time * 0.24) * 0.04 + pointerNdc.y * 0.12,
+          -0.14 + Math.cos(time * 0.18) * 0.06 + pointerNdc.x * 0.18,
+          0.0
+        );
+        identityWorld?.update(renderer, useWebGPU, time, dt, worldRay, pointerActive, isDraggingInteractable);
       } else if (i === 1) {
         // Submerged Fluid Bloom: keep the full-width water horizon crisp and level across the viewport
         w.root.rotation.set(
@@ -2037,12 +2026,13 @@ export function createLivingWorlds(
           0.06
         );
       } else if (i === 3) {
-        // Ventures — Stippled Silk-Wave
+        // Ventures — Symbiotic Flora (living interactive bio-botanical sculpture)
         w.root.rotation.set(
-          0.38 + pointerNdc.y * 0.16,
-          -0.32 + time * 0.05 + pointerNdc.x * 0.24,
-          -0.22
+          0.04 + Math.sin(time * 0.24) * 0.025 + pointerNdc.y * 0.07,
+          -0.06 + Math.cos(time * 0.19) * 0.035 + pointerNdc.x * 0.12,
+          0.0
         );
+        bioWorld?.update(renderer, useWebGPU, time, dt, worldRay, pointerActive, isDraggingInteractable);
       } else if (i === 4) {
         // Fragments — Fibrous Glacial Ridge
         w.root.rotation.set(
@@ -2062,18 +2052,24 @@ export function createLivingWorlds(
   };
 
   const dispose = () => {
-    worlds.forEach((w) => w.disposables.forEach((d) => d.dispose()));
+    worlds.forEach((w) => w?.disposables.forEach((d) => d.dispose()));
     if (customLayer) customLayer.dispose();
   };
 
   return {
     group,
     setChapter,
+    isWorldBuilt,
+    ensureWorld,
     getElementCount(idx: number) {
       if (customLayer) return customCount;
-      return worlds[((idx % worldCount) + worldCount) % worldCount].elementCount;
+      const w = worlds[((idx % worldCount) + worldCount) % worldCount];
+      return w ? w.elementCount : 0;
     },
     triggerPulse,
+    tryGrabInteractable,
+    releaseInteractable,
+    triggerClickRay,
     loadCustomSplatBuffer,
     loadImageAs3DGS,
     resetCustomSplat,

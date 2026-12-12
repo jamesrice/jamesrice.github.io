@@ -232,6 +232,80 @@ export class AmbientAudioEngine {
     });
   }
 
+  /** Delicate crystalline bubble-pop chirp for the Ventures pink pearl clusters. */
+  playBubblePop(pitchNorm = 0.5): void {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    const pentatonic = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
+    const base = pentatonic[Math.floor(Math.max(0, Math.min(0.999, pitchNorm)) * pentatonic.length)];
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(base * 0.72, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.48, now + 0.048);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.11, now + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.072);
+
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  /** Warm elastic liquid-membrane hum / wobble resonance when stretching or releasing hero soap bubbles. */
+  playBubbleStretch(intensity = 0.6, isRelease = false): void {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'sine';
+    const startF = isRelease ? 210 + intensity * 140 : 180 + intensity * 90;
+    const endF = isRelease ? 146.83 : 293.66;
+    osc.frequency.setValueAtTime(startF, now);
+    osc.frequency.exponentialRampToValueAtTime(endF, now + (isRelease ? 0.24 : 0.14));
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.12 * Math.max(0.4, intensity), now + 0.018);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + (isRelease ? 0.28 : 0.17));
+
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + (isRelease ? 0.3 : 0.19));
+  }
+
+  /** Soft glass-bell harmonic when brushing or flicking a stalked lollipop stamen orb. */
+  playGlassChime(orbIndex = 0): void {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    const notes = [440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77];
+    const freq = notes[Math.abs(orbIndex) % notes.length];
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.095, now + 0.01);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.45);
+  }
+
   dispose(): void {
     if (this.ctx) {
       void this.ctx.close();

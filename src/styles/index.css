@@ -120,19 +120,69 @@ body,
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
 }
 
-@keyframes bkChapterEnter {
+@keyframes bkPixelReveal {
   0% {
-    opacity: 0.85;
-    transform: translate3d(0, 8px, 0);
+    opacity: 0;
+    filter: blur(6px);
+  }
+  34% {
+    opacity: 0.16;
+    filter: blur(4px);
+  }
+  78% {
+    opacity: 0.96;
+    filter: blur(0.4px);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
   }
 }
 
-.bk-chapter-enter {
-  animation: bkChapterEnter 0.36s var(--ease-out-expo) both;
+.bk-copy-pixel-reveal {
+  animation: bkPixelReveal 0.62s var(--ease-out-expo) both;
+}
+
+@keyframes bkEtherealEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(30px, 6px, 0) scale(0.99);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes bkEtherealExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-44px, -10px, 0) scale(0.985);
+    filter: blur(10px);
+  }
+}
+
+.bk-copy-ethereal-enter {
+  animation: bkEtherealEnter 0.46s var(--ease-out-expo) both;
+}
+
+.bk-copy-ethereal-exit {
+  animation: bkEtherealExit 0.42s var(--ease-out-expo) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-copy-pixel-reveal,
+  .bk-copy-ethereal-enter,
+  .bk-copy-ethereal-exit {
+    animation: none;
+  }
 }
 
 ::selection {

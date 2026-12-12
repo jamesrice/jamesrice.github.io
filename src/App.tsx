@@ -8,7 +8,9 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AmbientAudioEngine } from './audio/ambientAudio';
+import { ChapterTransitionStage } from './components/ChapterTransitionStage';
 import { ChapterView } from './components/ChapterView';
+import { HologramPreviewProxy } from './components/HologramPreviewProxy';
 import { MiniPdfViewer } from './components/MiniPdfViewer';
 import { CHAPTERS, UNLOCK_MINI_FRAGMENT, type FragmentEntry } from './data/cv';
 import {
@@ -39,18 +41,24 @@ export function App() {
   const wheelLockRef = useRef<number>(0);
 
   const [chapterIndex, setChapterIndex] = useState<number>(getInitialChapterIndex);
-  const [inspectMode, setInspectMode] = useState<boolean>(false);
+  const [inspectMode, setInspectMode] = useState<boolean>(() =>
+    new URLSearchParams(window.location.search).has('inspect')
+  );
   const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
   const [dragOverMedia, setDragOverMedia] = useState<boolean>(false);
   const [activePdf, setActivePdf] = useState<FragmentEntry | null>(() =>
     new URLSearchParams(window.location.search).has('miniPdf') ? UNLOCK_MINI_FRAGMENT : null
   );
   const [toast, setToast] = useState<string | null>(null);
+  const [forceProxy] = useState<boolean>(() =>
+    new URLSearchParams(window.location.search).has('previewProxy')
+  );
   const [telemetry, setTelemetry] = useState<StageTelemetry>({
     backend: 'webgpu',
     fps: 60,
-    splatCount: 26000,
+    splatCount: 0,
     customSplatName: null,
+    worldReady: false,
   });
 
   const showToast = useCallback((msg: string) => {
@@ -92,11 +100,17 @@ export function App() {
         if (!cancelled) setTelemetry(t);
       },
       onStagePulse: (activeChapterIdx) => {
-        if (CHAPTERS[activeChapterIdx]?.id === 'origin') {
+        const chId = CHAPTERS[activeChapterIdx]?.id;
+        if (chId === 'origin') {
           audio.playWaterRipple();
-        } else {
+        } else if (chId !== 'ventures' && chId !== 'identity') {
           audio.playClick();
         }
+      },
+      bioSoundHooks: {
+        onPop: (pitchNorm) => audio.playBubblePop(pitchNorm),
+        onBubbleStretch: (intensity, isRelease) => audio.playBubbleStretch(intensity, isRelease),
+        onOrbChime: (orbIndex) => audio.playGlassChime(orbIndex),
       },
     })
       .then((ctrl) => {
@@ -105,6 +119,9 @@ export function App() {
           return;
         }
         stageCtrlRef.current = ctrl;
+        if (new URLSearchParams(window.location.search).has('inspect')) {
+          ctrl.setInspectMode(true);
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -260,20 +277,25 @@ export function App() {
         }}
       />
 
-      {/* Fallback Dramatic Gradient Stage (only rendered if WebGPU & WebGL2 are unavailable) */}
-      {telemetry.backend === 'fallback' && (
-        <div
-          className="fixed inset-0 z-0 transition-all duration-700"
-          style={{ background: currentChapter.fallbackGradient }}
-          aria-hidden="true"
-        />
-      )}
+      {/* Instant Dramatic Gradient Stage Backdrop (visible at t=0ms while WebGPU initializes, or as fallback) */}
+      <div
+        className="fixed inset-0 z-0 transition-all duration-700"
+        style={{ background: currentChapter.fallbackGradient }}
+        aria-hidden="true"
+      />
 
       {/* Live WebGPU + Three.js r187 + TSL + 3DGS Full-Viewport Canvas */}
       <div
         ref={stageContainerRef}
         className="fixed inset-0 z-[2] cursor-grab active:cursor-grabbing"
         aria-label={`Interactive ${telemetry.customSplatName ?? currentChapter.relicName} WebGPU 3DGS stage`}
+      />
+
+      {/* Instant-Loading Interactive Glitching 3D Hologram Preview Proxy (fills stage at t=0ms while WebGPU compiles) */}
+      <HologramPreviewProxy
+        chapter={currentChapter.id}
+        visible={forceProxy || !telemetry.worldReady}
+        inspectMode={inspectMode}
       />
 
       {/* Subtle Readability Gradient Veil (dissolves cleanly in Inspect Mode) */}
@@ -364,28 +386,33 @@ export function App() {
         >
           <div
             ref={mainScrollRef}
-            className="w-full max-w-[680px] max-h-full overflow-y-auto overscroll-contain bk-scroll-pane pointer-events-auto select-text pr-1 pb-2"
+            className="w-full max-w-[740px] max-h-full overflow-y-auto overscroll-contain bk-scroll-pane pointer-events-auto select-text pr-1 pb-2"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('button, a')) {
                 audioRef.current?.playClick();
               }
             }}
           >
-            <ChapterView
+            <ChapterTransitionStage
               chapter={currentChapter.id}
-              onNextChapter={() => goToChapter(chapterIndex + 1)}
-              activePdfId={activePdf?.id ?? null}
-              onTogglePdf={(fragment) => {
-                setActivePdf((curr) => (curr?.id === fragment.id ? null : fragment));
-              }}
-              onTriggerImageUpload={() => fileInputRef.current?.click()}
-              onSculptPhotoUrl={(url, title) => void handleSculptPhotoUrl(url, title)}
-              onPlayClick={() => audioRef.current?.playClick()}
-              customSceneName={telemetry.customSplatName}
-              onResetScene={() => {
-                stageCtrlRef.current?.resetSplat();
-                showToast(`Restored ${currentChapter.relicName}`);
-              }}
+              renderChapter={(ch) => (
+                <ChapterView
+                  chapter={ch}
+                  onNextChapter={() => goToChapter(chapterIndex + 1)}
+                  activePdfId={activePdf?.id ?? null}
+                  onTogglePdf={(fragment) => {
+                    setActivePdf((curr) => (curr?.id === fragment.id ? null : fragment));
+                  }}
+                  onTriggerImageUpload={() => fileInputRef.current?.click()}
+                  onSculptPhotoUrl={(url, title) => void handleSculptPhotoUrl(url, title)}
+                  onPlayClick={() => audioRef.current?.playClick()}
+                  customSceneName={telemetry.customSplatName}
+                  onResetScene={() => {
+                    stageCtrlRef.current?.resetSplat();
+                    showToast(`Restored ${currentChapter.relicName}`);
+                  }}
+                />
+              )}
             />
           </div>
         </main>

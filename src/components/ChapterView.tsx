@@ -15,8 +15,8 @@ import {
   CONTACT_INFO,
   EDUCATION,
   FRAGMENTS,
-  LAB_DIGITAL,
   LAB_PLAY,
+  LAB_WORK,
   ORIGIN_PARAGRAPHS,
   UNLOCK_MINI_FRAGMENT,
   VENTURES,
@@ -88,12 +88,14 @@ export function ChapterView({
   const [activeHistoryId, setActiveHistoryId] = useState<string>(CAREER_HISTORY[0].id);
   const [activeEduId, setActiveEduId] = useState<string>(EDUCATION[0].id);
 
-  const [labTab, setLabTab] = useState<'digital' | 'play'>(() =>
-    new URLSearchParams(window.location.search).get('labTab') === 'play' ? 'play' : 'digital'
+  const [labTab, setLabTab] = useState<'play' | 'work'>(() =>
+    new URLSearchParams(window.location.search).get('labTab') === 'work' ? 'work' : 'play'
   );
-  const [activeDigitalId, setActiveDigitalId] = useState<string>(LAB_DIGITAL[0].id);
   const [activePlayId, setActivePlayId] = useState<string>(() =>
     new URLSearchParams(window.location.search).get('labItem') ?? LAB_PLAY[0].id
+  );
+  const [activeWorkId, setActiveWorkId] = useState<string>(() =>
+    new URLSearchParams(window.location.search).get('labItem') ?? LAB_WORK[0].id
   );
   const [studyIndex, setStudyIndex] = useState<number>(0);
 
@@ -111,15 +113,15 @@ export function ChapterView({
         ? CAREER_HISTORY.find((v) => v.id === activeHistoryId) ?? CAREER_HISTORY[0]
         : EDUCATION.find((v) => v.id === activeEduId) ?? EDUCATION[0];
 
-  const visibleLab = labTab === 'digital' ? LAB_DIGITAL : LAB_PLAY;
+  const visibleLab = labTab === 'play' ? LAB_PLAY : LAB_WORK;
   const activeLab =
-    labTab === 'digital'
-      ? LAB_DIGITAL.find((a) => a.id === activeDigitalId) ?? LAB_DIGITAL[0]
-      : LAB_PLAY.find((a) => a.id === activePlayId) ?? LAB_PLAY[0];
+    labTab === 'play'
+      ? LAB_PLAY.find((a) => a.id === activePlayId) ?? LAB_PLAY[0]
+      : LAB_WORK.find((a) => a.id === activeWorkId) ?? LAB_WORK[0];
 
   if (chapter === 'identity') {
     return (
-      <div key="identity" className="bk-chapter-enter max-w-[560px]">
+      <div key="identity" className="max-w-[560px]">
         <h1 className={`${SECTION_HEADLINE_CLASS} drop-shadow-[0_6px_28px_rgba(0,0,0,0.65)]`}>
           James Rice
         </h1>
@@ -150,7 +152,7 @@ export function ChapterView({
 
   if (chapter === 'origin') {
     return (
-      <div key="origin" className="bk-chapter-enter max-w-[580px]">
+      <div key="origin" className="max-w-[580px]">
         <h2 className={`${SECTION_HEADLINE_CLASS} drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]`}>
           Let Humans Reign.
         </h2>
@@ -177,7 +179,7 @@ export function ChapterView({
     const yearsWords = numberToEnglishWords(new Date().getFullYear() - 1994);
     const yearsLabel = yearsWords.charAt(0).toUpperCase() + yearsWords.slice(1);
     return (
-      <div key="ventures" className="bk-chapter-enter max-w-[680px]">
+      <div key="ventures" className="max-w-[680px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
           {yearsLabel} years building digital consultancies and products defining the future of
           brand.
@@ -329,7 +331,7 @@ export function ChapterView({
   if (chapter === 'fragments') {
     const miniPdfOpen = activePdfId === UNLOCK_MINI_FRAGMENT.id;
     return (
-      <div key="fragments" className="bk-chapter-enter max-w-[560px]">
+      <div key="fragments" className="max-w-[560px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
           The post-creative world begs for human ingenuity.
         </h2>
@@ -447,14 +449,14 @@ export function ChapterView({
 
   if (chapter === 'lab') {
     return (
-      <div key="lab" className="bk-chapter-enter max-w-[680px]">
+      <div key="lab" className="max-w-[740px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
           Cut me. I bleed digital.
         </h2>
 
         <p className="mt-2 sm:mt-3 mb-0 text-[0.88rem] sm:text-[0.95rem] leading-[1.48] text-[var(--muted)] max-w-[56ch]">
-          The workshop where ideas refuse to stay polite — rogue creative tools, visual studies,
-          and tactile craft built to test what happens when human taste steers the machine.
+          The workshop where ideas are built to test what happens when human taste steers the
+          machine.
         </p>
 
         <div
@@ -464,19 +466,10 @@ export function ChapterView({
           <div className="inline-flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-full bg-white/5 border border-[var(--hairline)]">
             <button
               type="button"
-              onClick={() => setLabTab('digital')}
-              aria-pressed={labTab === 'digital'}
-              className={`px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-colors border-0 cursor-pointer ${
-                labTab === 'digital'
-                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                  : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Digital
-            </button>
-            <button
-              type="button"
-              onClick={() => setLabTab('play')}
+              onClick={() => {
+                onPlayClick();
+                setLabTab('play');
+              }}
               aria-pressed={labTab === 'play'}
               className={`px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-colors border-0 cursor-pointer ${
                 labTab === 'play'
@@ -485,6 +478,21 @@ export function ChapterView({
               }`}
             >
               Play
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onPlayClick();
+                setLabTab('work');
+              }}
+              aria-pressed={labTab === 'work'}
+              className={`px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-colors border-0 cursor-pointer ${
+                labTab === 'work'
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                  : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Work
             </button>
           </div>
 
@@ -514,14 +522,14 @@ export function ChapterView({
 
         <div
           data-ui-interactive="true"
-          className="mt-3 sm:mt-4 grid grid-cols-1 md:grid-cols-[224px_1fr] gap-2.5 sm:gap-5 items-start"
+          className="mt-3 sm:mt-4 grid grid-cols-1 md:grid-cols-[204px_1fr] gap-2.5 sm:gap-4 items-start"
         >
           <div
             role="tablist"
             aria-label={
-              labTab === 'digital'
-                ? 'Digital velocity experiments'
-                : 'Play — craft and generative studies'
+              labTab === 'play'
+                ? 'Play — sensory experiments, craft, and generative studies'
+                : 'Work — velocity experiments and brand intelligence tools'
             }
             className="flex flex-wrap md:flex-col gap-1"
           >
@@ -540,11 +548,11 @@ export function ChapterView({
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() =>
-                      labTab === 'digital'
-                        ? setActiveDigitalId(item.id)
-                        : setActivePlayId(item.id)
-                    }
+                    onClick={() => {
+                      onPlayClick();
+                      if (labTab === 'play') setActivePlayId(item.id);
+                      else setActiveWorkId(item.id);
+                    }}
                     className="flex-1 text-left py-1.5 md:py-2 pl-2.5 sm:pl-3 md:pl-3.5 pr-1.5 bg-transparent border-0 cursor-pointer text-inherit min-w-0"
                   >
                     <span
@@ -574,7 +582,11 @@ export function ChapterView({
 
           <div
             role="tabpanel"
-            className="bk-glass-quiet rounded-2xl overflow-hidden flex flex-col min-h-[140px] lg:min-h-[240px]"
+            className={`bk-glass-quiet rounded-2xl overflow-hidden min-h-[168px] lg:min-h-[246px] ${
+              activeLab.gallery && activeLab.gallery.length > 0
+                ? 'flex flex-col'
+                : 'grid grid-cols-1 sm:grid-cols-[2fr_1fr]'
+            }`}
           >
             {activeLab.gallery && activeLab.gallery.length > 0 ? (
               (() => {
@@ -653,45 +665,78 @@ export function ChapterView({
                 );
               })()
             ) : (
-              <div className="p-3.5 sm:p-5 flex flex-col gap-2 sm:gap-2.5 flex-1">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="m-0 text-base sm:text-lg font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                    {activeLab.title}
-                  </h3>
-                  {activeLab.year && (
-                    <span className="font-semibold text-xs text-[var(--gold)] shrink-0">
-                      {renderMixedDate(activeLab.year)}
-                    </span>
-                  )}
-                </div>
-                <p className="m-0 text-[0.85rem] sm:text-[0.92rem] leading-[1.55] text-[var(--ink)]/88">
-                  {activeLab.summary}
-                </p>
-                {activeLab.href && (
-                  <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-4 text-sm font-semibold">
-                    <a
-                      href={activeLab.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[var(--accent)] hover:brightness-110 no-underline"
-                    >
-                      <span>{activeLab.hrefLabel}</span>
-                      <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                    </a>
-                    {activeLab.secondaryHref && activeLab.secondaryLabel && (
-                      <a
-                        href={activeLab.secondaryHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-[var(--ink)]/84 hover:text-[var(--accent)] no-underline transition-colors"
-                      >
-                        <span>{activeLab.secondaryLabel}</span>
-                        <ArrowUpRight className="w-3.5 h-3.5 text-[var(--dim)]" aria-hidden="true" />
-                      </a>
+              <>
+                <div className="p-3.5 sm:p-5 flex flex-col gap-2 sm:gap-2.5 min-w-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="m-0 text-base sm:text-lg font-extrabold tracking-[-0.02em] text-[var(--ink)]">
+                      {activeLab.title}
+                    </h3>
+                    {activeLab.year && (
+                      <span className="font-semibold text-xs text-[var(--gold)] shrink-0">
+                        {renderMixedDate(activeLab.year)}
+                      </span>
                     )}
                   </div>
+                  <p className="m-0 text-[0.84rem] sm:text-[0.9rem] leading-[1.54] text-[var(--ink)]/88">
+                    {activeLab.summary}
+                  </p>
+                  {activeLab.href && (
+                    <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm font-semibold">
+                      <a
+                        href={activeLab.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[var(--accent)] hover:brightness-110 no-underline"
+                      >
+                        <span>{activeLab.hrefLabel}</span>
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </a>
+                      {activeLab.secondaryHref && activeLab.secondaryLabel && (
+                        <a
+                          href={activeLab.secondaryHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-[var(--ink)]/84 hover:text-[var(--accent)] no-underline transition-colors"
+                        >
+                          <span>{activeLab.secondaryLabel}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 text-[var(--dim)]" aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 1/3 right-hand mini-preview column for every Play & Work project */}
+                {activeLab.previewSrc && (
+                  <a
+                    href={
+                      activeLab.id === 'leathercraft' && activeLab.secondaryHref
+                        ? activeLab.secondaryHref
+                        : (activeLab.href ?? '#')
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Preview ${activeLab.title}`}
+                    className="relative min-h-[136px] sm:min-h-full bg-black/55 border-t sm:border-t-0 sm:border-l border-[var(--hairline)] overflow-hidden group block"
+                  >
+                    <img
+                      src={activeLab.previewSrc}
+                      alt={`${activeLab.shortTitle} preview`}
+                      style={{ objectPosition: activeLab.previewPosition ?? '50% 50%' }}
+                      className={`w-full h-full transition-transform duration-500 group-hover:scale-[1.05] ${
+                        activeLab.previewFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                      }`}
+                    />
+                    <span
+                      className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <span className="absolute right-2 bottom-2 inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/70 border border-white/15 text-[var(--accent)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                  </a>
                 )}
-              </div>
+              </>
             )}
           </div>
         </div>
@@ -701,7 +746,7 @@ export function ChapterView({
 
   // Chapter 6: Connect
   return (
-    <div key="connect" className="bk-chapter-enter max-w-[580px]">
+    <div key="connect" className="max-w-[580px]">
       <h2 className={SECTION_HEADLINE_CLASS}>
         Let’s build something worthy of a memory.
       </h2>
