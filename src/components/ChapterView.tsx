@@ -608,6 +608,7 @@ export function ChapterView({
                         <img
                           src={slide.imageSrc}
                           alt={slide.title}
+                          decoding="async"
                           style={{ objectPosition: slide.focalPoint ?? '50% 50%' }}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                         />
@@ -722,6 +723,8 @@ export function ChapterView({
                     <img
                       src={activeLab.previewSrc}
                       alt={`${activeLab.shortTitle} preview`}
+                      loading="lazy"
+                      decoding="async"
                       style={{ objectPosition: activeLab.previewPosition ?? '50% 50%' }}
                       className={`w-full h-full transition-transform duration-500 group-hover:scale-[1.05] ${
                         activeLab.previewFit === 'contain' ? 'object-contain p-2' : 'object-cover'

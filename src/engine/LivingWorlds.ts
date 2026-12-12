@@ -32,12 +32,10 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import {
-  createBioSculptureWorld,
-  type BioSculptureHandle,
-  type BioSculptureSoundHooks,
+import type {
+  BioSculptureHandle,
+  BioSculptureSoundHooks,
 } from './BioSculptureWorld';
-import { createIdentityRelicWorld } from './IdentityRelicWorld';
 import { parseStandardSplatBuffer } from './GaussianSplatField';
 import { curlFlow } from './tslCore';
 
@@ -62,7 +60,7 @@ export interface LivingWorldsHandle {
   group: THREE.Group;
   setChapter: (index: number) => void;
   isWorldBuilt: (index: number) => boolean;
-  ensureWorld: (index: number) => void;
+  ensureWorld: (index: number) => Promise<void>;
   getElementCount: (chapterIndex: number) => number;
   triggerPulse: (worldPos?: THREE.Vector3) => void;
   tryGrabInteractable: (worldRay: THREE.Ray) => boolean;
@@ -1672,8 +1670,10 @@ export function createLivingWorlds(
 
   const worldCount = 6;
   const worlds: Array<BasicWorldEntry | null> = Array.from({ length: worldCount }, () => null);
+  const pendingBuilds: Array<Promise<void> | null> = Array.from({ length: worldCount }, () => null);
   let identityWorld: BioSculptureHandle | null = null;
   let bioWorld: BioSculptureHandle | null = null;
+  let disposed = false;
 
   const startIdx = ((initialChapter % worldCount) + worldCount) % worldCount;
   const scales: number[] = Array.from({ length: worldCount }, () => 0);
@@ -1685,33 +1685,51 @@ export function createLivingWorlds(
     return worlds[idx] !== null;
   };
 
-  const ensureWorld = (index: number) => {
+  const ensureWorld = (index: number): Promise<void> => {
     const idx = ((index % worldCount) + worldCount) % worldCount;
-    if (worlds[idx]) return;
+    if (worlds[idx] || disposed) return Promise.resolve();
+    const existing = pendingBuilds[idx];
+    if (existing) return existing;
 
-    let created: BasicWorldEntry;
-    if (idx === 0) {
-      identityWorld = createIdentityRelicWorld(isMobile, isWebGPU, bioSoundHooks);
-      created = identityWorld;
-    } else if (idx === 1) {
-      created = buildWorld02OriginTerrain(shared, isMobile);
-    } else if (idx === 2) {
-      created = buildWorld04ChromaticEcho(shared, isMobile);
-    } else if (idx === 3) {
-      bioWorld = createBioSculptureWorld(isMobile, isWebGPU, bioSoundHooks);
-      created = bioWorld;
-    } else if (idx === 4) {
-      created = buildWorld03FibrousRidge(shared, isMobile);
-    } else {
-      created = buildWorld06LiquidMercury(shared, isMobile);
-    }
+    const buildPromise = (async () => {
+      let created: BasicWorldEntry;
+      if (idx === 0) {
+        const mod = await import('./IdentityRelicWorld');
+        if (disposed) return;
+        identityWorld = mod.createIdentityRelicWorld(isMobile, isWebGPU, bioSoundHooks);
+        created = identityWorld;
+      } else if (idx === 1) {
+        created = buildWorld02OriginTerrain(shared, isMobile);
+      } else if (idx === 2) {
+        created = buildWorld04ChromaticEcho(shared, isMobile);
+      } else if (idx === 3) {
+        const mod = await import('./BioSculptureWorld');
+        if (disposed) return;
+        bioWorld = mod.createBioSculptureWorld(isMobile, isWebGPU, bioSoundHooks);
+        created = bioWorld;
+      } else if (idx === 4) {
+        created = buildWorld03FibrousRidge(shared, isMobile);
+      } else {
+        created = buildWorld06LiquidMercury(shared, isMobile);
+      }
 
-    worlds[idx] = created;
-    const isActive = idx === activeChapter && !customLayer;
-    scales[idx] = isActive ? 0.92 : 0;
-    created.root.scale.setScalar(isActive ? 0.92 : 0.001);
-    created.root.visible = isActive;
-    group.add(created.root);
+      if (disposed) {
+        created.disposables.forEach((d) => d.dispose());
+        return;
+      }
+
+      worlds[idx] = created;
+      const isActive = idx === activeChapter && !customLayer;
+      scales[idx] = isActive ? 0.92 : 0;
+      created.root.scale.setScalar(isActive ? 0.92 : 0.001);
+      created.root.visible = isActive;
+      group.add(created.root);
+    })().finally(() => {
+      pendingBuilds[idx] = null;
+    });
+
+    pendingBuilds[idx] = buildPromise;
+    return buildPromise;
   };
 
   // Optional custom dropped photo/sketch or `.splat` 3DGS capture layer
@@ -2052,6 +2070,7 @@ export function createLivingWorlds(
   };
 
   const dispose = () => {
+    disposed = true;
     worlds.forEach((w) => w?.disposables.forEach((d) => d.dispose()));
     if (customLayer) customLayer.dispose();
   };

@@ -22,15 +22,15 @@ interface PixelParticle {
 
 /**
  * Orchestrates left-column narrative transitions across sections:
- *  - FIRST VISIT to any section: spawns crisp luminous pixels across a full-viewport fixed canvas
- *    sampled from the exact DOM layout rects of the headline, copy, pills, and cards — flying in
- *    from offscreen/depth and assembling cleanly into place!
- *  - DEFAULT / RETURNING transitions: ethereal fade + soft slide offscreen (both outgoing & returning).
+ *  - Spawns crisp luminous pixels across a full-viewport fixed canvas sampled from the exact DOM
+ *    layout rects of the incoming headline, copy, pills, and cards — flying in and assembling
+ *    cleanly into place on every section visit while the outgoing copy dissolves cleanly.
  */
 export function ChapterTransitionStage({ chapter, renderChapter }: ChapterTransitionStageProps) {
   const incomingRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number>(0);
+  const prevChapterRef = useRef<ChapterId>(chapter);
 
   const [activeChapter, setActiveChapter] = useState<ChapterId>(chapter);
   const [exitingChapter, setExitingChapter] = useState<ChapterId | null>(null);
@@ -39,17 +39,22 @@ export function ChapterTransitionStage({ chapter, renderChapter }: ChapterTransi
 
   // Always play the full Pixel-Assembly transition every single time a section changes!
   useEffect(() => {
-    if (chapter === activeChapter) return;
-    setExitingChapter(activeChapter);
+    const prev = prevChapterRef.current;
+    if (chapter === prev) return;
+    prevChapterRef.current = chapter;
+    setExitingChapter(prev);
     setActiveChapter(chapter);
     setTransitionId((n) => n + 1);
+  }, [chapter]);
 
+  // Dedicated cleanup timer keyed on exitingChapter/transitionId so React never cancels it on activeChapter update
+  useEffect(() => {
+    if (!exitingChapter) return;
     const exitTimer = window.setTimeout(() => {
-      setExitingChapter((curr) => (curr === activeChapter ? null : curr));
+      setExitingChapter(null);
     }, 340);
-
     return () => window.clearTimeout(exitTimer);
-  }, [chapter, activeChapter]);
+  }, [exitingChapter, transitionId]);
 
   // Run the full-viewport high-DPI canvas Pixel-Fly-In Assembly every single time!
   useLayoutEffect(() => {
@@ -252,7 +257,7 @@ export function ChapterTransitionStage({ chapter, renderChapter }: ChapterTransi
         {renderChapter(activeChapter)}
       </div>
 
-      {/* Full-viewport high-DPI pixel-assembly overlay (zero clipping; active only on first visit) */}
+      {/* Full-viewport high-DPI pixel-assembly overlay */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"

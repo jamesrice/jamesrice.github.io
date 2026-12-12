@@ -6,18 +6,20 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AmbientAudioEngine } from './audio/ambientAudio';
 import { ChapterTransitionStage } from './components/ChapterTransitionStage';
 import { ChapterView } from './components/ChapterView';
 import { HologramPreviewProxy } from './components/HologramPreviewProxy';
-import { MiniPdfViewer } from './components/MiniPdfViewer';
 import { CHAPTERS, UNLOCK_MINI_FRAGMENT, type FragmentEntry } from './data/cv';
-import {
-  createBacklandsStage,
-  type BacklandsStageController,
-  type StageTelemetry,
+import type {
+  BacklandsStageController,
+  StageTelemetry,
 } from './engine/BacklandsStage';
+
+const LazyMiniPdfViewer = lazy(() =>
+  import('./components/MiniPdfViewer').then((m) => ({ default: m.MiniPdfViewer }))
+);
 
 function getInitialChapterIndex(): number {
   const params = new URLSearchParams(window.location.search);
@@ -44,6 +46,10 @@ export function App() {
   const [inspectMode, setInspectMode] = useState<boolean>(() =>
     new URLSearchParams(window.location.search).has('inspect')
   );
+  const chapterIndexRef = useRef<number>(chapterIndex);
+  const inspectModeRef = useRef<boolean>(inspectMode);
+  chapterIndexRef.current = chapterIndex;
+  inspectModeRef.current = inspectMode;
   const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
   const [dragOverMedia, setDragOverMedia] = useState<boolean>(false);
   const [activePdf, setActivePdf] = useState<FragmentEntry | null>(() =>
@@ -84,7 +90,7 @@ export function App() {
     audioRef.current?.chimeChapter(wrapped);
   }, []);
 
-  // Initialize WebGPU + Three.js r187 + TSL + 3DGS stage
+  // Lazily stream & initialize WebGPU + Three.js r187 + TSL + 3DGS stage behind the instant HologramPreviewProxy
   useEffect(() => {
     const container = stageContainerRef.current;
     if (!container) return;
@@ -93,33 +99,48 @@ export function App() {
     const audio = new AmbientAudioEngine();
     audioRef.current = audio;
 
-    createBacklandsStage({
-      container,
-      initialChapter: getInitialChapterIndex(),
-      onTelemetry: (t) => {
-        if (!cancelled) setTelemetry(t);
-      },
-      onStagePulse: (activeChapterIdx) => {
-        const chId = CHAPTERS[activeChapterIdx]?.id;
-        if (chId === 'origin') {
-          audio.playWaterRipple();
-        } else if (chId !== 'ventures' && chId !== 'identity') {
-          audio.playClick();
-        }
-      },
-      bioSoundHooks: {
-        onPop: (pitchNorm) => audio.playBubblePop(pitchNorm),
-        onBubbleStretch: (intensity, isRelease) => audio.playBubbleStretch(intensity, isRelease),
-        onOrbChime: (orbIndex) => audio.playGlassChime(orbIndex),
-      },
-    })
+    import('./engine/BacklandsStage')
+      .then(({ createBacklandsStage }) => {
+        if (cancelled) return null;
+        return createBacklandsStage({
+          container,
+          initialChapter: chapterIndexRef.current,
+          onTelemetry: (t) => {
+            if (!cancelled) {
+              setTelemetry((prev) =>
+                prev.backend === t.backend &&
+                prev.customSplatName === t.customSplatName &&
+                prev.worldReady === t.worldReady &&
+                prev.splatCount === t.splatCount
+                  ? prev
+                  : t
+              );
+            }
+          },
+          onStagePulse: (activeChapterIdx) => {
+            const chId = CHAPTERS[activeChapterIdx]?.id;
+            if (chId === 'origin') {
+              audio.playWaterRipple();
+            } else if (chId !== 'ventures' && chId !== 'identity') {
+              audio.playClick();
+            }
+          },
+          bioSoundHooks: {
+            onPop: (pitchNorm) => audio.playBubblePop(pitchNorm),
+            onBubbleStretch: (intensity, isRelease) => audio.playBubbleStretch(intensity, isRelease),
+            onOrbChime: (orbIndex) => audio.playGlassChime(orbIndex),
+          },
+        });
+      })
       .then((ctrl) => {
+        if (!ctrl) return;
         if (cancelled) {
           ctrl.dispose();
           return;
         }
         stageCtrlRef.current = ctrl;
-        if (new URLSearchParams(window.location.search).has('inspect')) {
+        ctrl.setChapter(chapterIndexRef.current);
+        if (inspectModeRef.current) {
           ctrl.setInspectMode(true);
         }
       })
@@ -467,17 +488,19 @@ export function App() {
         </footer>
       </div>
 
-      {/* Custom Zero-Scroll Embedded In-Page PDF Viewer (Unlock Mini + Embedded Field Decks for PWA / Home Screen navigation) */}
+      {/* Custom Zero-Scroll Embedded In-Page PDF Viewer (lazy-loaded so pdfjs-dist is excluded from initial bundle) */}
       {activePdf && !inspectMode && (
-        <MiniPdfViewer
-          src={activePdf.href}
-          title={activePdf.title}
-          onClose={() => {
-            audioRef.current?.playClick();
-            setActivePdf(null);
-          }}
-          onFlipPage={() => audioRef.current?.playClick()}
-        />
+        <Suspense fallback={null}>
+          <LazyMiniPdfViewer
+            src={activePdf.href}
+            title={activePdf.title}
+            onClose={() => {
+              audioRef.current?.playClick();
+              setActivePdf(null);
+            }}
+            onFlipPage={() => audioRef.current?.playClick()}
+          />
+        </Suspense>
       )}
 
       {/* Drag-and-drop Photo / Sketch → 3DGS Overlay */}

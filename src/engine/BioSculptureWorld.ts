@@ -1459,6 +1459,28 @@ export function createBioSculptureWorld(
       spVel[o + 2] = Math.sin(a) * spd;
       spLife[idx] = 0.42 + rng() * 0.25;
     }
+    sprayActive = true;
+  };
+  let sprayActive = true;
+
+  const writeTRS = (arr: Float32Array, i: number, x: number, y: number, z: number, s: number) => {
+    const b = i * 16;
+    arr[b] = s;
+    arr[b + 1] = 0;
+    arr[b + 2] = 0;
+    arr[b + 3] = 0;
+    arr[b + 4] = 0;
+    arr[b + 5] = s;
+    arr[b + 6] = 0;
+    arr[b + 7] = 0;
+    arr[b + 8] = 0;
+    arr[b + 9] = 0;
+    arr[b + 10] = s;
+    arr[b + 11] = 0;
+    arr[b + 12] = x;
+    arr[b + 13] = y;
+    arr[b + 14] = z;
+    arr[b + 15] = 1;
   };
 
   let lastPopAudioTime = -1;
@@ -2304,36 +2326,35 @@ export function createBioSculptureWorld(
         }
       }
 
-      dummyPos.set(pCurX[i], pCurY[i], pCurZ[i]);
-      dummyScale.setScalar(sc);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      pearlMesh.setMatrixAt(i, dummyMat);
+      writeTRS(pearlMesh.instanceMatrix.array as Float32Array, i, pCurX[i], pCurY[i], pCurZ[i], sc);
     }
     pearlMesh.instanceMatrix.needsUpdate = true;
 
-    // Step pop-spray burst mist particles
-    for (let i = 0; i < sprayCount; i++) {
-      if (spLife[i] <= 0) {
-        dummyPos.set(0, -99, 0);
-        dummyScale.setScalar(0.0001);
-      } else {
-        spLife[i] -= safeDt;
-        const o = i * 3;
-        spVel[o + 1] -= 1.8 * safeDt;
-        const drag = Math.exp(-safeDt * 3.2);
-        spVel[o] *= drag;
-        spVel[o + 1] *= drag;
-        spVel[o + 2] *= drag;
-        spPos[o] += spVel[o] * safeDt;
-        spPos[o + 1] += spVel[o + 1] * safeDt;
-        spPos[o + 2] += spVel[o + 2] * safeDt;
-        dummyPos.set(spPos[o], spPos[o + 1], spPos[o + 2]);
-        dummyScale.setScalar(Math.max(0.0001, spLife[i] * 1.9));
+    // Step pop-spray burst mist particles (zero CPU/GPU upload when idle!)
+    if (sprayActive) {
+      const sprayArr = sprayMesh.instanceMatrix.array as Float32Array;
+      const sprayDrag = Math.exp(-safeDt * 3.2);
+      let anyAlive = false;
+      for (let i = 0; i < sprayCount; i++) {
+        if (spLife[i] <= 0) {
+          writeTRS(sprayArr, i, 0, -99, 0, 0.0001);
+        } else {
+          anyAlive = true;
+          spLife[i] -= safeDt;
+          const o = i * 3;
+          spVel[o + 1] -= 1.8 * safeDt;
+          spVel[o] *= sprayDrag;
+          spVel[o + 1] *= sprayDrag;
+          spVel[o + 2] *= sprayDrag;
+          spPos[o] += spVel[o] * safeDt;
+          spPos[o + 1] += spVel[o + 1] * safeDt;
+          spPos[o + 2] += spVel[o + 2] * safeDt;
+          writeTRS(sprayArr, i, spPos[o], spPos[o + 1], spPos[o + 2], Math.max(0.0001, spLife[i] * 1.9));
+        }
       }
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      sprayMesh.setMatrixAt(i, dummyMat);
+      sprayMesh.instanceMatrix.needsUpdate = true;
+      sprayActive = anyAlive;
     }
-    sprayMesh.instanceMatrix.needsUpdate = true;
 
     // 3. Step 6 Large Translucent Soap/Jelly Bubbles (STRETCH, RESHAPE, SPRING BACK — NEVER POP!)
     for (let i = 0; i < heroBubbles.length; i++) {
@@ -2486,7 +2507,9 @@ export function createBioSculptureWorld(
     }
     pappusMesh.instanceMatrix.needsUpdate = true;
 
-    // 6. Step Rising Moss Micro-Spores
+    // 6. Step Rising Moss Micro-Spores (hoisted damping + direct TRS instanceMatrix write)
+    const sporeArr = sporeMesh.instanceMatrix.array as Float32Array;
+    const sporeDmp = Math.exp(-safeDt * 2.2);
     for (let i = 0; i < sporeCount; i++) {
       const o = i * 3;
       const sx = spCur[o];
@@ -2514,23 +2537,22 @@ export function createBioSculptureWorld(
         }
       }
 
-      const dmp = Math.exp(-safeDt * 2.2);
-      vx *= dmp;
-      vy *= dmp;
-      vz *= dmp;
+      vx *= sporeDmp;
+      vy *= sporeDmp;
+      vz *= sporeDmp;
 
       spV[o] = vx;
       spV[o + 1] = vy;
       spV[o + 2] = vz;
-      spCur[o] = sx + vx * safeDt;
-      spCur[o + 1] = sy + vy * safeDt;
-      spCur[o + 2] = sz + vz * safeDt;
+      const nx = sx + vx * safeDt;
+      const ny = sy + vy * safeDt;
+      const nz = sz + vz * safeDt;
+      spCur[o] = nx;
+      spCur[o + 1] = ny;
+      spCur[o + 2] = nz;
 
       const twinkle = 0.65 + 0.35 * Math.sin(time * 3.1 + i * 2.1);
-      dummyPos.set(spCur[o], spCur[o + 1], spCur[o + 2]);
-      dummyScale.setScalar(spScl[i] * twinkle);
-      dummyMat.compose(dummyPos, dummyQuat, dummyScale);
-      sporeMesh.setMatrixAt(i, dummyMat);
+      writeTRS(sporeArr, i, nx, ny, nz, spScl[i] * twinkle);
     }
     sporeMesh.instanceMatrix.needsUpdate = true;
   };

@@ -550,14 +550,16 @@ export async function createBacklandsStage(options: {
     worldReady = false;
     warmupFramesRemaining = 0;
     emitTelemetry();
-    // Yield briefly so the glitching interactive HologramPreviewProxy renders smoothly before compiling this chapter
+    // Yield briefly so the glitching interactive HologramPreviewProxy renders smoothly before streaming & compiling this chapter
     pendingBuildTimer = window.setTimeout(() => {
       pendingBuildTimer = null;
       if (disposed || currentChapter !== chapterIdx) return;
-      livingWorlds.ensureWorld(chapterIdx);
-      warmupFramesRemaining = 2;
-      emitTelemetry();
-    }, 75);
+      void livingWorlds.ensureWorld(chapterIdx).then(() => {
+        if (disposed || currentChapter !== chapterIdx) return;
+        warmupFramesRemaining = 2;
+        emitTelemetry();
+      });
+    }, 60);
   };
 
   emitTelemetry();
@@ -730,9 +732,10 @@ export async function createBacklandsStage(options: {
   let lastMs = performance.now();
   let elapsed = 0;
   let rafId = 0;
+  let paused = document.hidden;
 
   const animate = (nowMs: number) => {
-    if (disposed) return;
+    if (disposed || paused) return;
     rafId = window.requestAnimationFrame(animate);
 
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) / 1000));
@@ -745,7 +748,6 @@ export async function createBacklandsStage(options: {
       currentFps = Math.round(frames / fpsTimer);
       frames = 0;
       fpsTimer = 0;
-      emitTelemetry();
     }
 
     const ease = 1 - Math.exp(-dt * 5.0);
@@ -883,9 +885,25 @@ export async function createBacklandsStage(options: {
     false,
     false
   );
+  const onVisibilityChange = () => {
+    if (disposed) return;
+    if (document.hidden) {
+      paused = true;
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    } else if (paused) {
+      paused = false;
+      lastMs = performance.now();
+      rafId = window.requestAnimationFrame(animate);
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
   post.render();
   scheduleEnsureChapter(initialChapter);
-  rafId = window.requestAnimationFrame(animate);
+  if (!paused) {
+    rafId = window.requestAnimationFrame(animate);
+  }
 
   return {
     setChapter(index: number) {
@@ -956,6 +974,7 @@ export async function createBacklandsStage(options: {
       document.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver?.disconnect();
       post.dispose();
       gradientStage.dispose();

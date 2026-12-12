@@ -996,7 +996,23 @@ export function HologramPreviewProxy({
       ctx.restore();
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    let paused = document.hidden;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        paused = true;
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (paused) {
+        paused = false;
+        lastMs = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (!paused) {
+      rafId = window.requestAnimationFrame(tick);
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId);
@@ -1005,6 +1021,7 @@ export function HologramPreviewProxy({
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       document.removeEventListener('pointerleave', onPointerLeave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [chapter, mounted]);
 
