@@ -407,6 +407,15 @@ export const LAB_DIGITAL: ReadonlyArray<LabArtifact> = [
     hrefLabel: 'teardown.fictiontribe.com',
   },
   {
+    id: 'cyberpunk-cards',
+    shortTitle: 'Cyberpunk Cards',
+    title: 'Cyberpunk Trading Cards',
+    summary:
+      'Generate bespoke cyberpunk trading cards from your photo — complete with invented archetypes, cybernetic lore, and studio portraits.',
+    href: 'https://cyberpunk-trading-cards.pages.dev/',
+    hrefLabel: 'cyberpunk-trading-cards.pages.dev',
+  },
+  {
     id: 'glyphforge',
     shortTitle: 'Glyphforge',
     title: 'Glyphforge — Icon System Explorer',
