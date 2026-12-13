@@ -570,10 +570,84 @@
   color: var(--blog-gold);
 }
 
+/* Bottom Previous / Next Article Navigation Pager (consistent 1rem radius) */
+.bk-blog-pager {
+  max-width: 68ch;
+  margin: 3.1rem auto 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.bk-blog-pager-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--blog-radius);
+  border: 1px solid var(--blog-hairline);
+  background: var(--blog-card);
+  color: var(--blog-ink);
+  text-align: left;
+  text-decoration: none;
+  font-family: var(--blog-font-sans);
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.bk-blog-pager-card:hover {
+  border-color: var(--blog-accent);
+  background: var(--blog-card-hover);
+  transform: translateY(-1px);
+}
+
+.bk-blog-pager-card--next {
+  text-align: right;
+  align-items: flex-end;
+  grid-column: 2;
+}
+
+.bk-blog-pager-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--blog-font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--blog-accent);
+}
+
+.bk-blog-pager-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: var(--blog-ink);
+}
+
+.bk-blog-pager-date {
+  font-family: var(--blog-font-mono);
+  font-size: 0.75rem;
+  color: var(--blog-dim);
+}
+
+@media (max-width: 640px) {
+  .bk-blog-pager {
+    grid-template-columns: 1fr;
+  }
+  .bk-blog-pager-card--next {
+    grid-column: auto;
+    text-align: left;
+    align-items: flex-start;
+  }
+}
+
 /* Footer Signoff */
 .bk-blog-footer {
   max-width: 68ch;
-  margin: 3.2rem auto 0;
+  margin: 2.4rem auto 0;
   padding-top: 1.75rem;
   border-top: 1px solid var(--blog-hairline);
   display: flex;
@@ -611,12 +685,54 @@
       </header>
       <div style="display:grid;gap:1.5rem;">
         
+      <a href="/blogs/partner-unnecessary/" style="display:grid;grid-template-columns:1fr;gap:1.1rem;padding:1.4rem;border-radius:1rem;border:1px solid var(--blog-hairline);background:var(--blog-card);text-decoration:none;color:inherit;transition:border-color 180ms ease;">
+        <div style="border-radius:0.75rem;overflow:hidden;border:1px solid var(--blog-hairline);aspect-ratio:16/9;"><img src="/assets/img/blogs/partner-unnecessary.jpg" alt="Sunlit wooden dock with a coiled mooring rope left on the planks as a sailboat glides away across sparkling open water." style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy" /></div>
+        <div>
+          <div class="bk-blog-kicker" style="margin-bottom:0.5rem;">
+            <span class="bk-blog-kicker-dot"></span>
+            <span>December 2026</span>
+            <span>·</span>
+            <span>4 min read</span>
+          </div>
+          <h2 style="margin:0;font-size:clamp(1.25rem,1rem + 0.8vw,1.65rem);font-weight:800;letter-spacing:-0.025em;color:var(--blog-ink);line-height:1.18;">Hire the Partner Who's Trying to Make Itself Unnecessary</h2>
+          <p style="margin:0.65rem 0 0;font-size:0.96rem;line-height:1.58;color:var(--blog-muted);">The agency that keeps you dependent is protecting its revenue, not your business. The one worth keeping hands you the keys, teaches your team to run the machine, and gets called back for the work that matters.</p>
+        </div>
+      </a>
+
+      <a href="/blogs/directors-of-our-own-movie/" style="display:grid;grid-template-columns:1fr;gap:1.1rem;padding:1.4rem;border-radius:1rem;border:1px solid var(--blog-hairline);background:var(--blog-card);text-decoration:none;color:inherit;transition:border-color 180ms ease;">
+        <div style="border-radius:0.75rem;overflow:hidden;border:1px solid var(--blog-hairline);aspect-ratio:16/9;"><img src="/assets/img/blogs/directors-of-our-own-movie.jpg" alt="Overhead editorial photograph of a woman standing alone in a lush green field filled with dozens of empty director&#39;s chairs." style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy" /></div>
+        <div>
+          <div class="bk-blog-kicker" style="margin-bottom:0.5rem;">
+            <span class="bk-blog-kicker-dot"></span>
+            <span>November 2026</span>
+            <span>·</span>
+            <span>5 min read</span>
+          </div>
+          <h2 style="margin:0;font-size:clamp(1.25rem,1rem + 0.8vw,1.65rem);font-weight:800;letter-spacing:-0.025em;color:var(--blog-ink);line-height:1.18;">We've All Become Directors of Our Own Movie</h2>
+          <p style="margin:0.65rem 0 0;font-size:0.96rem;line-height:1.58;color:var(--blog-muted);">AI made every person on your team capable of doing the whole job alone. That's the problem. The best work still comes from people arguing over the same idea, so you have to rebuild the room on purpose.</p>
+        </div>
+      </a>
+
+      <a href="/blogs/afford-to-try/" style="display:grid;grid-template-columns:1fr;gap:1.1rem;padding:1.4rem;border-radius:1rem;border:1px solid var(--blog-hairline);background:var(--blog-card);text-decoration:none;color:inherit;transition:border-color 180ms ease;">
+        <div style="border-radius:0.75rem;overflow:hidden;border:1px solid var(--blog-hairline);aspect-ratio:16/9;"><img src="/assets/img/blogs/afford-to-try.jpg" alt="Editorial portrait of a blonde woman in ivory facing an architectural wall of uniform beige lockers with one open compartment bursting with vivid coral and mint petals." style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy" /></div>
+        <div>
+          <div class="bk-blog-kicker" style="margin-bottom:0.5rem;">
+            <span class="bk-blog-kicker-dot"></span>
+            <span>October 2026</span>
+            <span>·</span>
+            <span>5 min read</span>
+          </div>
+          <h2 style="margin:0;font-size:clamp(1.25rem,1rem + 0.8vw,1.65rem);font-weight:800;letter-spacing:-0.025em;color:var(--blog-ink);line-height:1.18;">Stop Asking If AI Makes It Cheaper. Ask What You Can Finally Afford to Try.</h2>
+          <p style="margin:0.65rem 0 0;font-size:0.96rem;line-height:1.58;color:var(--blog-muted);">AI took the cost out of making the thing. Most buyers are spending that dividend on a discount, when it should be buying the work they never had the budget to attempt.</p>
+        </div>
+      </a>
+
       <a href="/blogs/seeing-around-corners/" style="display:grid;grid-template-columns:1fr;gap:1.1rem;padding:1.4rem;border-radius:1rem;border:1px solid var(--blog-hairline);background:var(--blog-card);text-decoration:none;color:inherit;transition:border-color 180ms ease;">
         <div style="border-radius:0.75rem;overflow:hidden;border:1px solid var(--blog-hairline);aspect-ratio:16/9;"><img src="/assets/img/blogs/seeing-around-corners.jpg" alt="Editorial portrait of a woman in a sculptural crimson dress standing at an emerald-paneled corner holding a gold-framed convex mirror reflecting a Doberman down a velvet hallway." style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy" /></div>
         <div>
           <div class="bk-blog-kicker" style="margin-bottom:0.5rem;">
             <span class="bk-blog-kicker-dot"></span>
-            <span>December 2026</span>
+            <span>September 2026</span>
             <span>·</span>
             <span>4 min read</span>
           </div>

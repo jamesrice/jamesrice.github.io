@@ -22,9 +22,9 @@ All blog articles live as plain Markdown files in **`content/blogs/`**. A zero-d
 ### How the Fragments Menu & Magazine Reader Work
 - **`src/data/cv.ts`** imports `src/data/blogs.json`, builds `BLOG_FRAGMENTS`, and prepends them ahead of `CORE_FRAGMENTS` (the PDF field decks and field notes).
 - **`src/components/ChapterView.tsx`** automatically renders every blog entry in the **Fragments** section with:
-  - Filter pills (`All | Articles (N) | Workshops`) so Fragments scales cleanly as articles accumulate.
+  - Filter pills (`All | Articles | Workshops`) so Fragments scales cleanly as articles accumulate.
   - Clean typographic listing (title, concise `topic` summary, `readTime`, and `date` — no inline thumbnails).
-- Clicking an article row in Fragments opens **`src/components/BlogReaderModal.tsx`** (lazy-loaded full-screen **Archival Paper** Magazine Reader with top reading progress bar, copy-link Share button, standalone Permalink, collapsible `Short version` drawer attached to the base of the hero image, and `← Back to Fragments` / `Escape` close for seamless PWA / Home Screen navigation).
+- Clicking an article row in Fragments opens **`src/components/BlogReaderModal.tsx`** (lazy-loaded full-screen **Archival Paper** Magazine Reader with top reading progress bar, copy-link Share button, standalone Permalink, collapsible `Short version` drawer attached to the base of the hero image, automatic bottom `← Previous` / `Next →` article pager, and `← Back to Fragments` / `Escape` close for seamless PWA / Home Screen navigation).
 - Sharing `https://backlands.com/blogs/<slug>/` on LinkedIn, X, Slack, or iMessage serves the standalone static HTML page (`public/blogs/<slug>/index.html`) with full OpenGraph (`og:title`, `og:description`, `og:image`), Twitter Card (`summary_large_image`), JSON-LD `Article` schema, and the exact same magazine layout (`src/styles/blogEditorial.css`).
 
 ---

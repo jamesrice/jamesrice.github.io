@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Share2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, Share2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FragmentEntry } from '../data/cv';
 import '../styles/blogEditorial.css';
@@ -27,15 +27,28 @@ interface BlogArticlePayload {
 
 interface BlogReaderModalProps {
   entry: FragmentEntry;
+  articles: ReadonlyArray<FragmentEntry>;
+  onSelectArticle: (entry: FragmentEntry) => void;
   onClose: () => void;
   onPlayClick?: () => void;
 }
 
 const articleCache = new Map<string, BlogArticlePayload>();
 
-export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModalProps) {
+export function BlogReaderModal({
+  entry,
+  articles,
+  onSelectArticle,
+  onClose,
+  onPlayClick,
+}: BlogReaderModalProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const slug = entry.blogSlug || entry.id;
+  const currentIdx = articles.findIndex((a) => (a.blogSlug || a.id) === slug);
+  // `articles` is sorted newest-first (Dec -> Nov -> Oct -> Sept):
+  // Previous = earlier/older article (idx + 1), Next = newer/following article (idx - 1)
+  const prevArticle = currentIdx >= 0 && currentIdx + 1 < articles.length ? articles[currentIdx + 1] : null;
+  const nextArticle = currentIdx > 0 ? articles[currentIdx - 1] : null;
 
   const [article, setArticle] = useState<BlogArticlePayload | null>(
     () => articleCache.get(slug) ?? null
@@ -272,6 +285,45 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
                 className="bk-blog-prose"
                 dangerouslySetInnerHTML={{ __html: article.html }}
               />
+
+              {(prevArticle || nextArticle) && (
+                <nav className="bk-blog-pager" aria-label="More articles">
+                  {prevArticle && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onPlayClick?.();
+                        onSelectArticle(prevArticle);
+                      }}
+                      className="bk-blog-pager-card"
+                    >
+                      <span className="bk-blog-pager-dir">
+                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Previous</span>
+                      </span>
+                      <span className="bk-blog-pager-title">{prevArticle.title}</span>
+                      <span className="bk-blog-pager-date">{prevArticle.date}</span>
+                    </button>
+                  )}
+                  {nextArticle && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onPlayClick?.();
+                        onSelectArticle(nextArticle);
+                      }}
+                      className="bk-blog-pager-card bk-blog-pager-card--next"
+                    >
+                      <span className="bk-blog-pager-dir">
+                        <span>Next</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="bk-blog-pager-title">{nextArticle.title}</span>
+                      <span className="bk-blog-pager-date">{nextArticle.date}</span>
+                    </button>
+                  )}
+                </nav>
+              )}
 
               <footer className="bk-blog-footer">
                 <div className="bk-blog-signoff">

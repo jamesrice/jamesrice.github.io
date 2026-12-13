@@ -283,7 +283,7 @@ function estimateReadTime(markdown) {
   return `${mins} min read`;
 }
 
-function buildStandaloneArticleHtml(article, editorialCss) {
+function buildStandaloneArticleHtml(article, editorialCss, prevArticle, nextArticle) {
   const canonical = `${SITE_ORIGIN}${article.href}`;
   const ogImage = article.heroImage
     ? article.heroImage.startsWith('http')
@@ -407,6 +407,31 @@ function buildStandaloneArticleHtml(article, editorialCss) {
         <div class="bk-blog-prose">
           ${article.html}
         </div>
+
+        ${
+          prevArticle || nextArticle
+            ? `<nav class="bk-blog-pager" aria-label="More articles">
+          ${
+            prevArticle
+              ? `<a class="bk-blog-pager-card" href="${escapeAttr(prevArticle.href)}">
+            <span class="bk-blog-pager-dir">← Previous</span>
+            <span class="bk-blog-pager-title">${escapeHtml(prevArticle.title)}</span>
+            <span class="bk-blog-pager-date">${escapeHtml(prevArticle.date)}</span>
+          </a>`
+              : ''
+          }
+          ${
+            nextArticle
+              ? `<a class="bk-blog-pager-card bk-blog-pager-card--next" href="${escapeAttr(nextArticle.href)}">
+            <span class="bk-blog-pager-dir">Next →</span>
+            <span class="bk-blog-pager-title">${escapeHtml(nextArticle.title)}</span>
+            <span class="bk-blog-pager-date">${escapeHtml(nextArticle.date)}</span>
+          </a>`
+              : ''
+          }
+        </nav>`
+            : ''
+        }
 
         <footer class="bk-blog-footer">
           <div class="bk-blog-signoff">
@@ -573,18 +598,24 @@ function main() {
     };
 
     articles.push(article);
+  }
 
-    const outDir = path.join(PUBLIC_BLOGS_DIR, slug);
+  // Sort newest-first by isoDate so prev/next pager links match archive chronology
+  articles.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || ''));
+
+  // Write standalone SEO/OpenGraph HTML for each article with Previous / Next article links
+  for (let idx = 0; idx < articles.length; idx++) {
+    const article = articles[idx];
+    const prevArticle = idx + 1 < articles.length ? articles[idx + 1] : null;
+    const nextArticle = idx > 0 ? articles[idx - 1] : null;
+    const outDir = path.join(PUBLIC_BLOGS_DIR, article.slug);
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(
       path.join(outDir, 'index.html'),
-      buildStandaloneArticleHtml(article, editorialCss),
+      buildStandaloneArticleHtml(article, editorialCss, prevArticle, nextArticle),
       'utf8'
     );
   }
-
-  // Sort newest-first by isoDate
-  articles.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || ''));
 
   // 1. Write lightweight index to src/data/blogs.json (keeps main app bundle tiny even at 100+ essays)
   const indexEntries = articles.map(({ html: _html, shortVersion: _sv, ...metaOnly }) => metaOnly);

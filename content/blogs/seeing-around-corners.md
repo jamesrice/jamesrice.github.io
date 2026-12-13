@@ -3,8 +3,8 @@ slug: seeing-around-corners
 title: Seeing Around Corners Is Just Mileage With the Lights On
 subtitle: The people who see what's coming aren't psychic. They've driven this road before, and they still care enough to look. Lose either half and you stall.
 topic: Why pattern recognition plus hands-on enthusiasm beats cynicism and tool tourism in the AI era.
-date: December 2026
-isoDate: 2026-12-12
+date: September 2026
+isoDate: 2026-09-15
 location: Backlands
 format: Blog
 author: James Rice

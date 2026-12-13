@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Seeing Around Corners Is Just Mileage With the Lights On","description":"The people who see what's coming aren't psychic. They've driven this road before, and they still care enough to look. Lose either half and you stall.","image":"https://backlands.com/assets/img/blogs/seeing-around-corners.jpg","datePublished":"2026-12-12","author":{"@type":"Person","name":"James Rice","url":"https://backlands.com"},"publisher":{"@type":"Person","name":"James Rice — Backlands","url":"https://backlands.com"},"mainEntityOfPage":"https://backlands.com/blogs/seeing-around-corners/"}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Seeing Around Corners Is Just Mileage With the Lights On","description":"The people who see what's coming aren't psychic. They've driven this road before, and they still care enough to look. Lose either half and you stall.","image":"https://backlands.com/assets/img/blogs/seeing-around-corners.jpg","datePublished":"2026-09-15","author":{"@type":"Person","name":"James Rice","url":"https://backlands.com"},"publisher":{"@type":"Person","name":"James Rice — Backlands","url":"https://backlands.com"},"mainEntityOfPage":"https://backlands.com/blogs/seeing-around-corners/"}</script>
     <style>
       *, *::before, *::after { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; min-height: 100%; }
@@ -581,10 +581,84 @@
   color: var(--blog-gold);
 }
 
+/* Bottom Previous / Next Article Navigation Pager (consistent 1rem radius) */
+.bk-blog-pager {
+  max-width: 68ch;
+  margin: 3.1rem auto 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.bk-blog-pager-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--blog-radius);
+  border: 1px solid var(--blog-hairline);
+  background: var(--blog-card);
+  color: var(--blog-ink);
+  text-align: left;
+  text-decoration: none;
+  font-family: var(--blog-font-sans);
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.bk-blog-pager-card:hover {
+  border-color: var(--blog-accent);
+  background: var(--blog-card-hover);
+  transform: translateY(-1px);
+}
+
+.bk-blog-pager-card--next {
+  text-align: right;
+  align-items: flex-end;
+  grid-column: 2;
+}
+
+.bk-blog-pager-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--blog-font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--blog-accent);
+}
+
+.bk-blog-pager-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: var(--blog-ink);
+}
+
+.bk-blog-pager-date {
+  font-family: var(--blog-font-mono);
+  font-size: 0.75rem;
+  color: var(--blog-dim);
+}
+
+@media (max-width: 640px) {
+  .bk-blog-pager {
+    grid-template-columns: 1fr;
+  }
+  .bk-blog-pager-card--next {
+    grid-column: auto;
+    text-align: left;
+    align-items: flex-start;
+  }
+}
+
 /* Footer Signoff */
 .bk-blog-footer {
   max-width: 68ch;
-  margin: 3.2rem auto 0;
+  margin: 2.4rem auto 0;
   padding-top: 1.75rem;
   border-top: 1px solid var(--blog-hairline);
   display: flex;
@@ -630,7 +704,7 @@
           <p class="bk-blog-dek">The people who see what's coming aren't psychic. They've driven this road before, and they still care enough to look. Lose either half and you stall.</p>
           <div class="bk-blog-byline">
             <span>By <strong>James Rice</strong></span>
-            <span class="bk-blog-byline-meta">December 2026 · 4 min read · Backlands</span>
+            <span class="bk-blog-byline-meta">September 2026 · 4 min read · Backlands</span>
           </div>
         </header>
 
@@ -688,6 +762,15 @@
 <p>The corner was always there. Experience tells you it's coming. Enthusiasm makes you go and look.</p>
 <section class="bk-blog-sources" aria-label="Sources"><h3>Sources</h3><ul><li>Bharat Chandar and Bouke Klein Teeselink, &quot;How Does AI Change Labor Demand? Evidence from 41 Countries,&quot; Stanford Digital Economy Lab / King's College London, released 21 September 2026; KCL news release, 6 October 2026. <a href="https://www.kcl.ac.uk/news/ai-adoption-linked-to-increase-in-employment-globally" target="_blank" rel="noopener noreferrer">kcl.ac.uk/news/ai-adoption-linked-to-increase-in-employment-globally</a> · <a href="https://digitaleconomy.stanford.edu/publication/how-does-ai-change-labor-demand" target="_blank" rel="noopener noreferrer">digitaleconomy.stanford.edu/publication/how-does-ai-change-labor-demand</a></li><li>McKinsey &amp; Company, &quot;The state of AI in 2026: On the road to ROI,&quot; 25 August 2026. <a href="https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai" target="_blank" rel="noopener noreferrer">mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai</a></li></ul></section>
         </div>
+
+        <nav class="bk-blog-pager" aria-label="More articles">
+          
+          <a class="bk-blog-pager-card bk-blog-pager-card--next" href="/blogs/afford-to-try/">
+            <span class="bk-blog-pager-dir">Next →</span>
+            <span class="bk-blog-pager-title">Stop Asking If AI Makes It Cheaper. Ask What You Can Finally Afford to Try.</span>
+            <span class="bk-blog-pager-date">October 2026</span>
+          </a>
+        </nav>
 
         <footer class="bk-blog-footer">
           <div class="bk-blog-signoff">

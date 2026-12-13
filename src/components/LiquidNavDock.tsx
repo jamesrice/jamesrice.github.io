@@ -9,42 +9,36 @@ interface LiquidNavDockProps {
 
 interface TabRect {
   left: number;
-  right: number;
   width: number;
+  top: number;
+  height: number;
   cx: number;
   cy: number;
-  height: number;
 }
 
-const PAD_X = 28;
-const PAD_Y = 22;
+const PAD_X = 36;
+const PAD_Y = 34;
 
 /**
- * Unboxed floating horizon navigation with a living SVG-gooey metaball amoeba indicator.
- * Zero outer container, zero arrows — clicking any section launches a leading pseudopod
- * while the trailing body stretches with volume-conserving waist pinch and elastic jelly settle.
+ * Unboxed floating horizon navigation with Cortisol arc-string reverberation echoes.
+ * - At rest: a 100% solid, motionless fixed rounded pill (#aaf714) — zero idle motion or CPU usage.
+ * - On section change: glides smoothly into the new position while plucking glowing neon-lime
+ *   acoustic arc-string harmonics & fading reverberation echo lines between the old and new
+ *   positions, which ring out and fade cleanly to transparent once settled.
  */
 export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDockProps) {
   const navRef = useRef<HTMLElement | null>(null);
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pillRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
   const rectsRef = useRef<TabRect[]>([]);
-
-  // Direct SVG primitive refs for zero-React-rerender 60fps spring animation
-  const leadBodyRef = useRef<SVGRectElement | null>(null);
-  const trailBodyRef = useRef<SVGRectElement | null>(null);
-  const neckRef = useRef<SVGRectElement | null>(null);
-  const lobeLeftRef = useRef<SVGEllipseElement | null>(null);
-  const lobeRightRef = useRef<SVGEllipseElement | null>(null);
-  const dropletARef = useRef<SVGCircleElement | null>(null);
-  const dropletBRef = useRef<SVGCircleElement | null>(null);
-
-  const activeIdxRef = useRef(activeIndex);
-  const hoverIdxRef = useRef<number | null>(null);
-  activeIdxRef.current = activeIndex;
+  const prevIndexRef = useRef<number>(activeIndex);
+  const rafRef = useRef<number>(0);
 
   const [navSize, setNavSize] = useState<{ w: number; h: number }>({ w: 460, h: 40 });
+  const [settledRect, setSettledRect] = useState<TabRect | null>(null);
 
-  // Measure button geometry relative to nav container
   const measure = () => {
     const nav = navRef.current;
     if (!nav) return;
@@ -55,21 +49,25 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
     const nextRects: TabRect[] = chapters.map((_, idx) => {
       const btn = btnRefs.current[idx];
       if (!btn) {
-        return { left: 0, right: 64, width: 64, cx: 32, cy: h * 0.5, height: h };
+        return { left: 0, width: 64, top: 0, height: h, cx: 32, cy: h * 0.5 };
       }
       const left = btn.offsetLeft;
       const width = btn.offsetWidth;
+      const top = btn.offsetTop;
       const height = btn.offsetHeight;
-      return {
-        left,
-        right: left + width,
-        width,
-        cx: left + width * 0.5,
-        cy: btn.offsetTop + height * 0.5,
-        height,
-      };
+      return { left, width, top, height, cx: left + width * 0.5, cy: top + height * 0.5 };
     });
     rectsRef.current = nextRects;
+
+    const current = nextRects[activeIndex];
+    if (current) {
+      setSettledRect(current);
+      if (pillRef.current) {
+        pillRef.current.style.transform = `translate3d(${current.left}px, ${current.top}px, 0)`;
+        pillRef.current.style.width = `${current.width}px`;
+        pillRef.current.style.height = `${current.height}px`;
+      }
+    }
   };
 
   useLayoutEffect(() => {
@@ -85,205 +83,236 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
       window.removeEventListener('resize', measure);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapters.length]);
+  }, [chapters.length, activeIndex]);
 
+  // Fire Cortisol arc-string reverberation echoes ONLY during an actual section position shift
   useEffect(() => {
+    const fromIdx = prevIndexRef.current;
+    prevIndexRef.current = activeIndex;
+
+    const fromRect = rectsRef.current[fromIdx];
+    const toRect = rectsRef.current[activeIndex];
+    const pill = pillRef.current;
+    const canvas = canvasRef.current;
+
+    if (!toRect || !pill) return;
+
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Dual-spring state: leading pseudopod (fast) + trailing body (elastic lag)
-    let initialized = false;
-    let leadL = 0;
-    let leadR = 72;
-    let leadVL = 0;
-    let leadVR = 0;
+    if (fromIdx === activeIndex || !fromRect || !canvas || prefersReduced) {
+      pill.style.transform = `translate3d(${toRect.left}px, ${toRect.top}px, 0)`;
+      pill.style.width = `${toRect.width}px`;
+      pill.style.height = `${toRect.height}px`;
+      pill.style.opacity = '1';
+      return;
+    }
 
-    let trailL = 0;
-    let trailR = 72;
-    let trailVL = 0;
-    let trailVR = 0;
+    window.cancelAnimationFrame(rafRef.current);
 
-    let dropACx = 36;
-    let dropBCx = 36;
+    const ctx = canvas.getContext('2d', { alpha: true });
+    if (!ctx) return;
 
-    let rafId = 0;
-    let lastMs = performance.now();
-    let elapsed = 0;
-    let paused = document.hidden;
+    const cssW = navSize.w + PAD_X * 2;
+    const cssH = navSize.h + PAD_Y * 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
 
-    const applyRect = (
-      el: SVGRectElement | null,
-      x: number,
-      y: number,
-      w: number,
-      h: number,
-      rx: number
-    ) => {
-      if (!el) return;
-      el.setAttribute('x', (PAD_X + x).toFixed(2));
-      el.setAttribute('y', (PAD_Y + y).toFixed(2));
-      el.setAttribute('width', Math.max(4, w).toFixed(2));
-      el.setAttribute('height', Math.max(4, h).toFixed(2));
-      el.setAttribute('rx', rx.toFixed(2));
+    const startMs = performance.now();
+    const travelSec = 0.34;
+    const totalSec = 0.86;
+    const spanDist = Math.abs(toRect.cx - fromRect.cx);
+    const dir = toRect.cx >= fromRect.cx ? 1 : -1;
+    const baseAmp = Math.min(20, 7 + spanDist * 0.055);
+    const sparkU = 0.42 + ((activeIndex * 17 + fromIdx * 7) % 24) / 100;
+
+    // 5 harmonic reverberation echo string layers (matching Cortisol arc-string standing waves)
+    const echoModes = [
+      { harmonic: 1, freq: 18, phase: 0.0, ampMul: 1.0, width: 1.5, alpha: 0.48, color: '#b8ff3b' },
+      { harmonic: 2, freq: 24, phase: 1.2, ampMul: 0.72, width: 1.2, alpha: 0.34, color: '#9df214' },
+      { harmonic: 1, freq: 14, phase: 2.6, ampMul: -0.84, width: 1.1, alpha: 0.24, color: '#aaf714' },
+      { harmonic: 3, freq: 31, phase: 0.7, ampMul: 0.46, width: 0.9, alpha: 0.18, color: '#e6ff9a' },
+      { harmonic: 2, freq: 20, phase: 3.8, ampMul: -0.58, width: 0.8, alpha: 0.13, color: '#7ad40e' },
+    ];
+
+    const drawGlowingNode = (cx: number, cy: number, radius: number, alpha: number) => {
+      if (alpha <= 0.01) return;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+      g.addColorStop(0, `rgba(248, 255, 224, ${alpha.toFixed(3)})`);
+      g.addColorStop(0.28, `rgba(170, 247, 20, ${(alpha * 0.85).toFixed(3)})`);
+      g.addColorStop(0.65, `rgba(130, 220, 16, ${(alpha * 0.24).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(170, 247, 20, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
     };
 
     const tick = (nowMs: number) => {
-      if (paused) return;
-      rafId = window.requestAnimationFrame(tick);
+      const t = (nowMs - startMs) / 1000;
 
-      const dt = Math.min(0.035, Math.max(0.001, (nowMs - lastMs) / 1000));
-      lastMs = nowMs;
-      elapsed += dt;
+      // 1. Glide the solid rounded pill smoothly into the new active section and lock fixed
+      const moveU = Math.min(1, t / travelSec);
+      const easeMove = 1 - Math.pow(1 - moveU, 4);
+      const curLeft = fromRect.left + (toRect.left - fromRect.left) * easeMove;
+      const curWidth = fromRect.width + (toRect.width - fromRect.width) * easeMove;
+      const curTop = fromRect.top + (toRect.top - fromRect.top) * easeMove;
+      const curHeight = fromRect.height + (toRect.height - fromRect.height) * easeMove;
 
-      const rects = rectsRef.current;
-      const target = rects[activeIdxRef.current];
-      if (!target) return;
+      pill.style.transform = `translate3d(${curLeft.toFixed(2)}px, ${curTop.toFixed(2)}px, 0)`;
+      pill.style.width = `${curWidth.toFixed(2)}px`;
+      pill.style.height = `${curHeight.toFixed(2)}px`;
+      // Slightly ethereal during peak dash, solidifies to full 1.0 as it lands
+      pill.style.opacity = (0.76 + 0.24 * Math.min(1, moveU * 1.15)).toFixed(3);
 
-      // Subtle living pseudopod lean toward a hovered neighbor button
-      let hoverBiasL = 0;
-      let hoverBiasR = 0;
-      const hoverIdx = hoverIdxRef.current;
-      if (hoverIdx !== null && hoverIdx !== activeIdxRef.current && rects[hoverIdx]) {
-        const dir = hoverIdx > activeIdxRef.current ? 1 : -1;
-        if (dir > 0) hoverBiasR = 4.5;
-        else hoverBiasL = -4.5;
-      }
+      // 2. Render Cortisol arc-string reverberation echo lines on high-DPI canvas
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
 
-      const tgtL = target.left + hoverBiasL;
-      const tgtR = target.right + hoverBiasR;
+      if (t < totalSec) {
+        // Envelope: instant energetic pluck -> smooth acoustic reverberation fade after arrival
+        const attack = Math.min(1, t / 0.045);
+        const decay = Math.exp(-Math.max(0, t - 0.14) * 5.2);
+        const fadeOut = t > totalSec - 0.22 ? Math.max(0, (totalSec - t) / 0.22) : 1;
+        const env = attack * decay * fadeOut;
 
-      if (!initialized || prefersReduced) {
-        leadL = tgtL;
-        leadR = tgtR;
-        trailL = tgtL;
-        trailR = tgtR;
-        dropACx = target.cx;
-        dropBCx = target.cx;
-        leadVL = leadVR = trailVL = trailVR = 0;
-        initialized = true;
+        if (env > 0.008) {
+          const x0 = PAD_X + fromRect.cx;
+          const y0 = PAD_Y + fromRect.cy;
+          // Destination tip leads cleanly with the arriving pill center
+          const tipCx = fromRect.cx + (toRect.cx - fromRect.cx) * Math.min(1, easeMove * 1.04);
+          const x1 = PAD_X + tipCx;
+          const y1 = PAD_Y + toRect.cy;
+          const dx = x1 - x0;
+          const dy = y1 - y0;
+          const segs = 44;
+
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // A. 5 layered reverberating harmonic echo arcs (translucent standing-wave echoes)
+          for (let m = 0; m < echoModes.length; m++) {
+            const mode = echoModes[m];
+            const waveTime = Math.sin(t * mode.freq + mode.phase);
+            const echoAmp = baseAmp * mode.ampMul * (0.45 + 0.55 * waveTime) * (0.35 + 0.65 * decay);
+
+            ctx.beginPath();
+            for (let s = 0; s <= segs; s++) {
+              const u = s / segs;
+              const pinch = Math.sin(u * Math.PI);
+              const standing = Math.sin(u * Math.PI * mode.harmonic);
+              const px = x0 + dx * u;
+              const py = y0 + dy * u + standing * pinch * echoAmp;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = mode.color;
+            ctx.lineWidth = mode.width;
+            ctx.globalAlpha = mode.alpha * env;
+            ctx.stroke();
+          }
+
+          // B. Primary glowing Cortisol arc-string spine (outer bloom + mid neon + incandescent white-lime filament)
+          const mainAmp = baseAmp * 0.34 * Math.sin(t * 21.0) * decay;
+          const traceMain = () => {
+            ctx.beginPath();
+            for (let s = 0; s <= segs; s++) {
+              const u = s / segs;
+              const pinch = Math.sin(u * Math.PI);
+              const sway = Math.sin(u * Math.PI * 2 + t * 9.0) * 0.32 + 0.68;
+              const px = x0 + dx * u;
+              const py = y0 + dy * u + pinch * sway * mainAmp;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+          };
+
+          // Wide soft green aura
+          traceMain();
+          ctx.strokeStyle = '#8ef012';
+          ctx.lineWidth = 7.5;
+          ctx.globalAlpha = 0.2 * env;
+          ctx.stroke();
+
+          // Crisp lime string body
+          traceMain();
+          ctx.strokeStyle = '#c4ff48';
+          ctx.lineWidth = 2.4;
+          ctx.globalAlpha = 0.68 * env;
+          ctx.stroke();
+
+          // Razor white-hot inner filament
+          traceMain();
+          ctx.strokeStyle = '#f5ffd6';
+          ctx.lineWidth = 1.05;
+          ctx.globalAlpha = 0.88 * env;
+          ctx.stroke();
+
+          // C. Subtle harmonic scale ticks & delicate electric micro-branch during early pluck peak
+          const tickAlpha = 0.32 * env * Math.max(0, 1 - t / 0.55);
+          if (tickAlpha > 0.02 && Math.abs(dx) > 48) {
+            ctx.strokeStyle = '#dfff8c';
+            ctx.lineWidth = 0.85;
+            ctx.globalAlpha = tickAlpha;
+            const ticks = 9;
+            for (let k = 1; k < ticks; k++) {
+              const u = k / ticks;
+              const px = x0 + dx * u;
+              const py = y0 + dy * u + Math.sin(u * Math.PI) * mainAmp * 0.7;
+              const hTick = (k % 2 === 0 ? 4.5 : 2.6) * Math.sin(u * Math.PI);
+              ctx.beginPath();
+              ctx.moveTo(px, py - hTick);
+              ctx.lineTo(px, py + hTick);
+              ctx.stroke();
+            }
+          }
+
+          if (t < 0.3 && Math.abs(dx) > 60) {
+            const sparkEnv = Math.sin((t / 0.3) * Math.PI) * env;
+            const sx = x0 + dx * sparkU;
+            const sy = y0 + dy * sparkU + Math.sin(sparkU * Math.PI) * mainAmp;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + dir * 5, sy + 7);
+            ctx.lineTo(sx - dir * 4, sy + 13);
+            ctx.lineTo(sx + dir * 3, sy + 19);
+            ctx.strokeStyle = '#eaff99';
+            ctx.lineWidth = 1.1;
+            ctx.globalAlpha = 0.72 * sparkEnv;
+            ctx.stroke();
+            drawGlowingNode(sx + dir * 3, sy + 19, 6, 0.58 * sparkEnv);
+          }
+
+          // D. Glowing acoustic anchor flares at departure and arrival
+          drawGlowingNode(x0, y0, 14, 0.72 * env * Math.max(0, 1 - t * 1.8));
+          drawGlowingNode(x1, y1, 16, 0.85 * env);
+        }
+
+        ctx.restore();
+        rafRef.current = window.requestAnimationFrame(tick);
       } else {
-        // Directional asymmetry: whichever edge leads the jump springs MUCH faster than the trailing edge!
-        const movingRight = (tgtL + tgtR) * 0.5 > (leadL + leadR) * 0.5 + 1.5;
-        const movingLeft = (tgtL + tgtR) * 0.5 < (leadL + leadR) * 0.5 - 1.5;
-
-        // Leading body spring (quick pseudopod reach with juicy overshoot)
-        const kLeadL = movingLeft ? 340 : 195;
-        const kLeadR = movingRight ? 340 : 195;
-        const dLead = 20.5;
-
-        leadVL += ((tgtL - leadL) * kLeadL - leadVL * dLead) * dt;
-        leadVR += ((tgtR - leadR) * kLeadR - leadVR * dLead) * dt;
-        leadL += leadVL * dt;
-        leadR += leadVR * dt;
-
-        // Trailing body spring (slower elastic peel-off -> creates dramatic organic stretch!)
-        const kTrailL = movingRight ? 105 : 210;
-        const kTrailR = movingLeft ? 105 : 210;
-        const dTrail = 16.5;
-
-        trailVL += ((tgtL - trailL) * kTrailL - trailVL * dTrail) * dt;
-        trailVR += ((tgtR - trailR) * kTrailR - trailVR * dTrail) * dt;
-        trailL += trailVL * dt;
-        trailR += trailVR * dt;
-      }
-
-      const cy = target.cy;
-      const baseH = Math.max(24, target.height - 2);
-
-      const leadW = Math.max(18, leadR - leadL);
-      const trailW = Math.max(18, trailR - trailL);
-      const spanL = Math.min(leadL, trailL);
-      const spanR = Math.max(leadR, trailR);
-      const spanW = Math.max(leadW, spanR - spanL);
-
-      // Measure how far the amoeba is currently stretched beyond the target button width
-      const excessStretch = Math.max(0, spanW - target.width);
-      const stretchNorm = Math.min(1, excessStretch / Math.max(60, target.width * 1.45));
-
-      // Volume conservation: as the amoeba stretches horizontally, its connecting waist pinches thin
-      // while the leading pseudopod swells organically!
-      const neckH = baseH * (0.86 - stretchNorm * 0.52);
-      const leadH = baseH * (1.0 + Math.sin(stretchNorm * Math.PI) * 0.14);
-      const trailH = baseH * (0.94 - stretchNorm * 0.24);
-
-      // Gentle living amoeba breathing at rest (subtle asymmetrical bio-pulse)
-      const breathAmp = prefersReduced ? 0 : 1.0 - stretchNorm * 0.6;
-      const b1x = Math.sin(elapsed * 2.1) * 2.4 * breathAmp;
-      const b1y = Math.cos(elapsed * 1.7) * 1.5 * breathAmp;
-      const b2x = Math.cos(elapsed * 2.5 + 1.4) * 2.6 * breathAmp;
-      const b2y = Math.sin(elapsed * 2.0 + 0.9) * 1.6 * breathAmp;
-
-      // 1. Connecting protoplasmic neck spanning lead <-> trail
-      applyRect(neckRef.current, spanL + 3, cy - neckH * 0.5, Math.max(6, spanW - 6), neckH, neckH * 0.5);
-
-      // 2. Leading pseudopod body
-      applyRect(leadBodyRef.current, leadL, cy - leadH * 0.5, leadW, leadH, leadH * 0.5);
-
-      // 3. Trailing body mass (melts back into lead on settle)
-      applyRect(trailBodyRef.current, trailL, cy - trailH * 0.5, trailW, trailH, trailH * 0.5);
-
-      // 4. Twin organic living side lobes (gives the settled shape a subtly undulating bio-contour)
-      const leadCx = (leadL + leadR) * 0.5;
-      if (lobeLeftRef.current) {
-        lobeLeftRef.current.setAttribute('cx', (PAD_X + leadL + leadW * 0.28 + b1x).toFixed(2));
-        lobeLeftRef.current.setAttribute('cy', (PAD_Y + cy + b1y).toFixed(2));
-        lobeLeftRef.current.setAttribute('rx', Math.max(10, leadW * 0.34).toFixed(2));
-        lobeLeftRef.current.setAttribute('ry', (leadH * 0.52).toFixed(2));
-      }
-      if (lobeRightRef.current) {
-        lobeRightRef.current.setAttribute('cx', (PAD_X + leadL + leadW * 0.72 + b2x).toFixed(2));
-        lobeRightRef.current.setAttribute('cy', (PAD_Y + cy + b2y).toFixed(2));
-        lobeRightRef.current.setAttribute('rx', Math.max(10, leadW * 0.34).toFixed(2));
-        lobeRightRef.current.setAttribute('ry', (leadH * 0.52).toFixed(2));
-      }
-
-      // 5. Two trailing liquid micro-droplets that pinch off & get pulled back during long leaps!
-      const trailCx = (trailL + trailR) * 0.5;
-      const dropEaseA = 1 - Math.exp(-dt * 11);
-      const dropEaseB = 1 - Math.exp(-dt * 8.5);
-      dropACx += (trailCx + (leadCx - trailCx) * 0.38 - dropACx) * dropEaseA;
-      dropBCx += (trailCx + (leadCx - trailCx) * 0.16 - dropBCx) * dropEaseB;
-
-      const dropAR = stretchNorm > 0.04 ? (4.5 + stretchNorm * 6.5) : 0.01;
-      const dropBR = stretchNorm > 0.12 ? (3.5 + stretchNorm * 5.2) : 0.01;
-      if (dropletARef.current) {
-        dropletARef.current.setAttribute('cx', (PAD_X + dropACx).toFixed(2));
-        dropletARef.current.setAttribute('cy', (PAD_Y + cy + Math.sin(elapsed * 8.5) * 2.2 * stretchNorm).toFixed(2));
-        dropletARef.current.setAttribute('r', dropAR.toFixed(2));
-      }
-      if (dropletBRef.current) {
-        dropletBRef.current.setAttribute('cx', (PAD_X + dropBCx).toFixed(2));
-        dropletBRef.current.setAttribute('cy', (PAD_Y + cy - Math.cos(elapsed * 7.2) * 2.4 * stretchNorm).toFixed(2));
-        dropletBRef.current.setAttribute('r', dropBR.toFixed(2));
+        // Fully settled: canvas completely empty, pill 100% solid & fixed, RAF stopped!
+        ctx.restore();
+        pill.style.transform = `translate3d(${toRect.left}px, ${toRect.top}px, 0)`;
+        pill.style.width = `${toRect.width}px`;
+        pill.style.height = `${toRect.height}px`;
+        pill.style.opacity = '1';
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        paused = true;
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      } else if (paused) {
-        paused = false;
-        lastMs = performance.now();
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    if (!paused) {
-      rafId = window.requestAnimationFrame(tick);
-    }
+    rafRef.current = window.requestAnimationFrame(tick);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.cancelAnimationFrame(rafRef.current);
     };
-  }, []);
+  }, [activeIndex, navSize.w, navSize.h]);
 
-  const svgW = navSize.w + PAD_X * 2;
-  const svgH = navSize.h + PAD_Y * 2;
+  const canvasW = navSize.w + PAD_X * 2;
+  const canvasH = navSize.h + PAD_Y * 2;
 
   return (
     <nav
@@ -292,50 +321,35 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
       aria-label="Living CV chapters"
       className="relative pointer-events-auto inline-flex items-center gap-0.5 sm:gap-2 max-w-full"
     >
-      {/* Living Gooey Metaball Amoeba Layer (unboxed, strictly behind crisp text labels) */}
-      <svg
-        width={svgW}
-        height={svgH}
-        viewBox={`0 0 ${svgW} ${svgH}`}
+      {/* Cortisol Arc-String Reverberation Echo Canvas (active ONLY during section shift, cleared at rest) */}
+      <canvas
+        ref={canvasRef}
         aria-hidden="true"
-        className="pointer-events-none absolute overflow-visible"
+        className="pointer-events-none absolute"
         style={{
           left: -PAD_X,
           top: -PAD_Y,
-          width: svgW,
-          height: svgH,
-          zIndex: 0,
+          width: canvasW,
+          height: canvasH,
+          zIndex: 1,
         }}
-      >
-        <defs>
-          <filter
-            id="bk-amoeba-goo"
-            x="-20%"
-            y="-40%"
-            width="140%"
-            height="180%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feGaussianBlur in="SourceGraphic" stdDeviation="6.5" result="blur" />
-            <feColorMatrix
-              in="blur"
-              mode="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"
-              result="goo"
-            />
-          </filter>
-        </defs>
+      />
 
-        <g filter="url(#bk-amoeba-goo)" fill="#aaf714">
-          <rect ref={neckRef} x={PAD_X} y={PAD_Y} width="64" height="30" rx="15" />
-          <rect ref={trailBodyRef} x={PAD_X} y={PAD_Y} width="64" height="32" rx="16" />
-          <rect ref={leadBodyRef} x={PAD_X} y={PAD_Y} width="64" height="34" rx="17" />
-          <ellipse ref={lobeLeftRef} cx={PAD_X + 20} cy={PAD_Y + 18} rx="16" ry="15" />
-          <ellipse ref={lobeRightRef} cx={PAD_X + 44} cy={PAD_Y + 18} rx="16" ry="15" />
-          <circle ref={dropletARef} cx={PAD_X + 32} cy={PAD_Y + 18} r="0.01" />
-          <circle ref={dropletBRef} cx={PAD_X + 32} cy={PAD_Y + 18} r="0.01" />
-        </g>
-      </svg>
+      {/* Fixed Solid Rounded Active Shape (motionless at rest, glides cleanly on click) */}
+      <div
+        ref={pillRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 rounded-full bg-[var(--accent)]"
+        style={{
+          zIndex: 2,
+          transform: settledRect
+            ? `translate3d(${settledRect.left}px, ${settledRect.top}px, 0)`
+            : 'translate3d(0, 0, 0)',
+          width: settledRect ? settledRect.width : 0,
+          height: settledRect ? settledRect.height : 0,
+          willChange: 'transform, width, opacity',
+        }}
+      />
 
       {chapters.map((ch, idx) => {
         const active = idx === activeIndex;
@@ -347,12 +361,6 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
             }}
             type="button"
             onClick={() => onSelect(idx)}
-            onMouseEnter={() => {
-              hoverIdxRef.current = idx;
-            }}
-            onMouseLeave={() => {
-              if (hoverIdxRef.current === idx) hoverIdxRef.current = null;
-            }}
             aria-current={active ? 'page' : undefined}
             className={`relative z-10 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-transparent border-0 text-[11px] sm:text-[13.5px] tracking-[0.01em] whitespace-nowrap cursor-pointer shrink-0 transition-colors duration-200 ${
               active

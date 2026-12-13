@@ -496,6 +496,8 @@ export function App() {
         <Suspense fallback={null}>
           <LazyBlogReaderModal
             entry={activeBlog}
+            articles={BLOG_FRAGMENTS}
+            onSelectArticle={(nextEntry) => setActiveBlog(nextEntry)}
             onClose={() => setActiveBlog(null)}
             onPlayClick={() => audioRef.current?.playClick()}
           />

@@ -364,7 +364,7 @@ export function ChapterView({
             {(
               [
                 ['all', 'All'],
-                ['blog', `Articles (${BLOG_FRAGMENTS.length})`],
+                ['blog', 'Articles'],
                 ['decks', 'Workshops'],
               ] as const
             ).map(([key, label]) => (
