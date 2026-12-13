@@ -9,7 +9,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BLOG_FRAGMENTS,
   CAREER_HISTORY,
@@ -76,6 +76,35 @@ function renderMixedDate(text: string) {
   );
 }
 
+const decodedGalleryUrls = new Set<string>();
+const decodingGalleryPromises = new Map<string, Promise<void>>();
+
+function preloadAndDecodeImage(src: string): Promise<void> {
+  if (decodedGalleryUrls.has(src)) return Promise.resolve();
+  const existing = decodingGalleryPromises.get(src);
+  if (existing) return existing;
+
+  const promise = new Promise<void>((resolve) => {
+    const img = new Image();
+    img.src = src;
+    const done = () => {
+      decodedGalleryUrls.add(src);
+      decodingGalleryPromises.delete(src);
+      resolve();
+    };
+    if (typeof img.decode === 'function') {
+      img.decode().then(done).catch(done);
+    } else if (img.complete) {
+      done();
+    } else {
+      img.onload = done;
+      img.onerror = done;
+    }
+  });
+  decodingGalleryPromises.set(src, promise);
+  return promise;
+}
+
 export function ChapterView({
   chapter,
   onNextChapter,
@@ -105,6 +134,7 @@ export function ChapterView({
     new URLSearchParams(window.location.search).get('labItem') ?? LAB_WORK[0].id
   );
   const [studyIndex, setStudyIndex] = useState<number>(0);
+  const [displayedStudyIndex, setDisplayedStudyIndex] = useState<number>(0);
 
   const visibleVentures =
     ventureTab === 'current'
@@ -125,6 +155,43 @@ export function ChapterView({
     labTab === 'play'
       ? LAB_PLAY.find((a) => a.id === activePlayId) ?? LAB_PLAY[0]
       : LAB_WORK.find((a) => a.id === activeWorkId) ?? LAB_WORK[0];
+
+  // Background preload + decode all Generative Studies slides (neighbors first) so first pass never jumps
+  useEffect(() => {
+    if (chapter !== 'lab' || !activeLab.gallery || activeLab.gallery.length === 0) return;
+    const slides = activeLab.gallery;
+    const n = slides.length;
+    const ordered: number[] = [];
+    for (let offset = 0; offset < n; offset++) {
+      ordered.push((studyIndex + offset) % n);
+      if (offset > 0) {
+        const back = (studyIndex - offset + n) % n;
+        if (!ordered.includes(back)) ordered.push(back);
+      }
+    }
+    ordered.forEach((idx) => {
+      void preloadAndDecodeImage(slides[idx].imageSrc);
+    });
+  }, [chapter, activeLab.gallery, studyIndex]);
+
+  // Swap displayed image only once decoded so the previous photo never shifts to the next photo's focalPoint
+  useEffect(() => {
+    const slides = activeLab.gallery;
+    if (!slides || slides.length === 0) return;
+    const safeIdx = ((studyIndex % slides.length) + slides.length) % slides.length;
+    const targetSrc = slides[safeIdx].imageSrc;
+    if (decodedGalleryUrls.has(targetSrc)) {
+      setDisplayedStudyIndex(safeIdx);
+      return;
+    }
+    let cancelled = false;
+    void preloadAndDecodeImage(targetSrc).then(() => {
+      if (!cancelled) setDisplayedStudyIndex(safeIdx);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLab.gallery, studyIndex]);
 
   if (chapter === 'identity') {
     return (
@@ -688,7 +755,7 @@ export function ChapterView({
             {activeLab.gallery && activeLab.gallery.length > 0 ? (
               (() => {
                 const slides = activeLab.gallery;
-                const safeIdx = ((studyIndex % slides.length) + slides.length) % slides.length;
+                const safeIdx = ((displayedStudyIndex % slides.length) + slides.length) % slides.length;
                 const slide = slides[safeIdx];
                 return (
                   <>
@@ -703,9 +770,9 @@ export function ChapterView({
                         className="w-full h-full p-0 border-0 bg-transparent block cursor-pointer"
                       >
                         <img
+                          key={slide.id}
                           src={slide.imageSrc}
                           alt={slide.title}
-                          decoding="async"
                           style={{ objectPosition: slide.focalPoint ?? '50% 50%' }}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                         />
