@@ -34,19 +34,19 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
 
   const rectsRef = useRef<TabRect[]>([]);
   const prevIndexRef = useRef<number>(activeIndex);
+  const activeIndexRef = useRef<number>(activeIndex);
+  activeIndexRef.current = activeIndex;
   const rafRef = useRef<number>(0);
+  const animatingRef = useRef<boolean>(false);
 
   const [navSize, setNavSize] = useState<{ w: number; h: number }>({ w: 460, h: 40 });
-  const [settledRect, setSettledRect] = useState<TabRect | null>(null);
 
-  const measure = () => {
+  const readRects = (): { w: number; h: number; rects: TabRect[] } | null => {
     const nav = navRef.current;
-    if (!nav) return;
+    if (!nav) return null;
     const w = Math.max(1, nav.offsetWidth);
     const h = Math.max(1, nav.offsetHeight);
-    setNavSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
-
-    const nextRects: TabRect[] = chapters.map((_, idx) => {
+    const rects: TabRect[] = chapters.map((_, idx) => {
       const btn = btnRefs.current[idx];
       if (!btn) {
         return { left: 0, width: 64, top: 0, height: h, cx: 32, cy: h * 0.5 };
@@ -57,51 +57,63 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
       const height = btn.offsetHeight;
       return { left, width, top, height, cx: left + width * 0.5, cy: top + height * 0.5 };
     });
-    rectsRef.current = nextRects;
+    rectsRef.current = rects;
+    return { w, h, rects };
+  };
 
-    const current = nextRects[activeIndex];
-    if (current) {
-      setSettledRect(current);
-      if (pillRef.current) {
+  const measureAndSync = () => {
+    const measured = readRects();
+    if (!measured) return;
+    setNavSize((prev) =>
+      prev.w === measured.w && prev.h === measured.h ? prev : { w: measured.w, h: measured.h }
+    );
+    // Only snap pill position on mount/resize when NOT mid-transition
+    if (!animatingRef.current && pillRef.current) {
+      const current = measured.rects[activeIndexRef.current];
+      if (current) {
         pillRef.current.style.transform = `translate3d(${current.left}px, ${current.top}px, 0)`;
         pillRef.current.style.width = `${current.width}px`;
         pillRef.current.style.height = `${current.height}px`;
+        pillRef.current.style.opacity = '1';
       }
     }
   };
 
   useLayoutEffect(() => {
-    measure();
+    measureAndSync();
     const nav = navRef.current;
     if (!nav) return;
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureAndSync) : null;
     ro?.observe(nav);
-    window.addEventListener('resize', measure);
-    document.fonts?.ready.then(measure).catch(() => {});
+    window.addEventListener('resize', measureAndSync);
+    document.fonts?.ready.then(measureAndSync).catch(() => {});
     return () => {
       ro?.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measureAndSync);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapters.length, activeIndex]);
+  }, [chapters.length]);
 
-  // Fire Cortisol arc-string reverberation echoes ONLY during an actual section position shift
+  // Fire Cortisol arc-string reverberation echoes on EVERY section position shift (never cancelled by resize!)
   useEffect(() => {
     const fromIdx = prevIndexRef.current;
     prevIndexRef.current = activeIndex;
 
-    const fromRect = rectsRef.current[fromIdx];
-    const toRect = rectsRef.current[activeIndex];
+    const measured = readRects();
     const pill = pillRef.current;
     const canvas = canvasRef.current;
+    if (!measured || !pill) return;
 
-    if (!toRect || !pill) return;
+    const fromRect = measured.rects[fromIdx];
+    const toRect = measured.rects[activeIndex];
+    if (!toRect) return;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (fromIdx === activeIndex || !fromRect || !canvas || prefersReduced) {
+      animatingRef.current = false;
       pill.style.transform = `translate3d(${toRect.left}px, ${toRect.top}px, 0)`;
       pill.style.width = `${toRect.width}px`;
       pill.style.height = `${toRect.height}px`;
@@ -110,15 +122,18 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
     }
 
     window.cancelAnimationFrame(rafRef.current);
+    animatingRef.current = true;
 
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    const cssW = navSize.w + PAD_X * 2;
-    const cssH = navSize.h + PAD_Y * 2;
+    const cssW = measured.w + PAD_X * 2;
+    const cssH = measured.h + PAD_Y * 2;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
 
     const startMs = performance.now();
     const travelSec = 0.34;
@@ -253,12 +268,12 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
           ctx.stroke();
 
           // C. Subtle harmonic scale ticks & delicate electric micro-branch during early pluck peak
-          const tickAlpha = 0.32 * env * Math.max(0, 1 - t / 0.55);
-          if (tickAlpha > 0.02 && Math.abs(dx) > 48) {
+          const tickAlpha = 0.34 * env * Math.max(0, 1 - t / 0.55);
+          if (tickAlpha > 0.02 && Math.abs(dx) > 28) {
             ctx.strokeStyle = '#dfff8c';
             ctx.lineWidth = 0.85;
             ctx.globalAlpha = tickAlpha;
-            const ticks = 9;
+            const ticks = Math.max(5, Math.min(11, Math.round(Math.abs(dx) / 34)));
             for (let k = 1; k < ticks; k++) {
               const u = k / ticks;
               const px = x0 + dx * u;
@@ -271,7 +286,7 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
             }
           }
 
-          if (t < 0.3 && Math.abs(dx) > 60) {
+          if (t < 0.3 && Math.abs(dx) > 36) {
             const sparkEnv = Math.sin((t / 0.3) * Math.PI) * env;
             const sx = x0 + dx * sparkU;
             const sy = y0 + dy * sparkU + Math.sin(sparkU * Math.PI) * mainAmp;
@@ -297,6 +312,7 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
       } else {
         // Fully settled: canvas completely empty, pill 100% solid & fixed, RAF stopped!
         ctx.restore();
+        animatingRef.current = false;
         pill.style.transform = `translate3d(${toRect.left}px, ${toRect.top}px, 0)`;
         pill.style.width = `${toRect.width}px`;
         pill.style.height = `${toRect.height}px`;
@@ -308,8 +324,10 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
 
     return () => {
       window.cancelAnimationFrame(rafRef.current);
+      animatingRef.current = false;
     };
-  }, [activeIndex, navSize.w, navSize.h]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex]);
 
   const canvasW = navSize.w + PAD_X * 2;
   const canvasH = navSize.h + PAD_Y * 2;
@@ -342,11 +360,6 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
         className="pointer-events-none absolute top-0 left-0 rounded-full bg-[var(--accent)]"
         style={{
           zIndex: 2,
-          transform: settledRect
-            ? `translate3d(${settledRect.left}px, ${settledRect.top}px, 0)`
-            : 'translate3d(0, 0, 0)',
-          width: settledRect ? settledRect.width : 0,
-          height: settledRect ? settledRect.height : 0,
           willChange: 'transform, width, opacity',
         }}
       />
@@ -360,9 +373,10 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
               btnRefs.current[idx] = el;
             }}
             type="button"
+            data-label={ch.navLabel}
             onClick={() => onSelect(idx)}
             aria-current={active ? 'page' : undefined}
-            className={`relative z-10 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-transparent border-0 text-[11px] sm:text-[13.5px] tracking-[0.01em] whitespace-nowrap cursor-pointer shrink-0 transition-colors duration-200 ${
+            className={`relative z-10 inline-flex flex-col items-center justify-center px-2.5 sm:px-4 py-1.5 sm:py-2 bg-transparent border-0 text-[11px] sm:text-[13.5px] tracking-[0.01em] whitespace-nowrap cursor-pointer shrink-0 transition-colors duration-200 after:content-[attr(data-label)] after:h-0 after:invisible after:overflow-hidden after:font-extrabold after:pointer-events-none after:select-none ${
               active
                 ? 'text-[var(--accent-ink)] font-extrabold'
                 : 'text-[#cfd9d1] hover:text-[var(--ink)] font-semibold [text-shadow:0_1px_12px_rgba(0,0,0,0.9)]'
