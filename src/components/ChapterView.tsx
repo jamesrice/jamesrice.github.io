@@ -423,37 +423,51 @@ export function ChapterView({
           Essays, dispatches, and field decks on story, brand, and creative velocity.
         </p>
 
-        {hasBlogs && (
-          <div
-            data-ui-interactive="true"
-            className="mt-3 sm:mt-3.5 inline-flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-full bg-white/5 border border-[var(--hairline)]"
+        <div
+          data-ui-interactive="true"
+          className="mt-3 sm:mt-3.5 flex flex-wrap items-center justify-start gap-2"
+        >
+          {hasBlogs && (
+            <div className="inline-flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-full bg-white/5 border border-[var(--hairline)]">
+              {(
+                [
+                  ['all', 'All'],
+                  ['blog', 'Articles'],
+                  ['decks', 'Workshops'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    onPlayClick();
+                    setFragmentsFilter(key);
+                  }}
+                  aria-pressed={fragmentsFilter === key}
+                  className={`px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-colors border-0 cursor-pointer ${
+                    fragmentsFilter === key
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onTogglePdf(UNLOCK_MINI_FRAGMENT)}
+            aria-expanded={miniPdfOpen}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border-0 text-[11px] sm:text-xs font-bold cursor-pointer transition-all bg-[var(--accent)] text-[var(--accent-ink)] hover:brightness-105 ${
+              miniPdfOpen ? 'ring-2 ring-[var(--ink)]/50' : ''
+            }`}
           >
-            {(
-              [
-                ['all', 'All'],
-                ['blog', 'Articles'],
-                ['decks', 'Workshops'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  onPlayClick();
-                  setFragmentsFilter(key);
-                }}
-                aria-pressed={fragmentsFilter === key}
-                className={`px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-colors border-0 cursor-pointer ${
-                  fragmentsFilter === key
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Hypermind Mini</span>
+          </button>
+        </div>
 
         <ul
           data-ui-interactive="true"
@@ -590,23 +604,6 @@ export function ChapterView({
             );
           })}
         </ul>
-
-        <div className="mt-3.5 sm:mt-4 flex items-center gap-4">
-          <button
-            type="button"
-            data-ui-interactive="true"
-            onClick={() => onTogglePdf(UNLOCK_MINI_FRAGMENT)}
-            aria-expanded={miniPdfOpen}
-            className={`inline-flex items-center gap-2 rounded-full transition-all cursor-pointer border text-xs sm:text-sm font-semibold ${
-              miniPdfOpen
-                ? 'px-3.5 py-1.5 bg-[var(--accent)] text-[var(--accent-ink)] border-transparent'
-                : 'px-3.5 py-1.5 bg-white/6 hover:bg-white/12 text-[var(--accent)] border-[var(--hairline)]'
-            }`}
-          >
-            <FileText className="w-4 h-4" aria-hidden="true" />
-            <span>{miniPdfOpen ? 'Hide Unlock Mini (PDF)' : 'Unlock Mini (PDF)'}</span>
-          </button>
-        </div>
       </div>
     );
   }
