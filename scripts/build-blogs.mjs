@@ -352,6 +352,9 @@ function buildStandaloneArticleHtml(article, editorialCss, prevArticle, nextArti
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${escapeHtml(article.title)} — James Rice · BACKLANDS</title>
     <meta name="description" content="${escapeAttr(article.subtitle || article.topic)}" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="canonical" href="${escapeAttr(canonical)}" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="BACKLANDS — James Rice" />
@@ -514,6 +517,9 @@ function buildBlogArchiveIndexHtml(articles, editorialCss) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dispatches — James Rice · BACKLANDS</title>
     <meta name="description" content="Essays and dispatches from James Rice on creative velocity, AI, leadership, and brand." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="canonical" href="${SITE_ORIGIN}/blogs/" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

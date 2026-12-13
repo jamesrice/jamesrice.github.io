@@ -616,8 +616,8 @@ export function ChapterView({
         </h2>
 
         <p className="mt-2 sm:mt-3 mb-0 text-[0.88rem] sm:text-[0.95rem] leading-[1.48] text-[var(--muted)] max-w-[56ch]">
-          The workshop where ideas are built to test what happens when human taste steers the
-          machine.
+          The solivagant workshop where ideas are built to test what happens when human taste steers
+          the machine.
         </p>
 
         <div

@@ -140,7 +140,7 @@ export const VENTURES: ReadonlyArray<VentureEntry> = [
     shortName: 'Leviathan',
     name: 'Leviathan Systems',
     role: 'Investor & Commercial Strategy Director',
-    period: 'From Jan 2026',
+    period: 'From Mar 2025',
     summary:
       'Building a shore-based marine intelligence network using edge computing and thermal + visual imaging to detect, analyze, and correlate marine mammal activity, research data, entanglements, and vessel movements in real time.',
     href: 'https://leviathansystems.ai',
