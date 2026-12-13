@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "blogs:build": "node scripts/build-blogs.mjs",
+    "build": "npm run blogs:build && vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "deploy:cloudflare": "npm run build && npx wrangler deploy",

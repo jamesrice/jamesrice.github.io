@@ -1,22 +1,9 @@
 # Automated Blog Publishing (`backlands.com/blogs`)
 
-To publish a new blog entry into the **Fragments** section on `backlands.com`:
+See the full LLM & automation reference in [`../../BLOG_PUBLISHING_GUIDE.md`](../../BLOG_PUBLISHING_GUIDE.md).
 
-1. Write the static HTML article to `public/blogs/<slug>/index.html`.
-2. Append (or prepend) an entry to `src/data/blogs.json`:
-
-```json
-[
-  {
-    "id": "article-slug",
-    "title": "Article Title",
-    "topic": "Concise one-sentence summary shown in Fragments.",
-    "date": "May 2026",
-    "location": "Backlands",
-    "href": "/blogs/article-slug/",
-    "format": "Blog"
-  }
-]
-```
-
-3. Commit and push to `main` — GitHub Actions automatically builds Vite (`dist/`) and publishes both the updated **Fragments** listing and `https://backlands.com/blogs/<slug>/`.
+## Quick Recipe
+1. Save hero image (landscape ~`1400×940`, 150–320 KB) to `public/assets/img/blogs/<slug>.jpg`.
+2. Create `content/blogs/<slug>.md` using `content/blogs/_template.md` as the frontmatter + Markdown template.
+3. Run `npm run blogs:build && npm run lint && npm run build` (auto-generates `src/data/blogs.json`, `public/assets/data/blogs/<slug>.json`, `public/blogs/<slug>/index.html`, and `public/blogs/index.html`).
+4. Commit and push to `main` — GitHub Actions deploys automatically to `https://backlands.com` (Fragments menu + `https://backlands.com/blogs/<slug>/`).

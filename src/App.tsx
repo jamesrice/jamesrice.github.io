@@ -1,6 +1,4 @@
 import {
-  ChevronLeft,
-  ChevronRight,
   Eye,
   EyeOff,
   Volume2,
@@ -11,7 +9,13 @@ import { AmbientAudioEngine } from './audio/ambientAudio';
 import { ChapterTransitionStage } from './components/ChapterTransitionStage';
 import { ChapterView } from './components/ChapterView';
 import { HologramPreviewProxy } from './components/HologramPreviewProxy';
-import { CHAPTERS, UNLOCK_MINI_FRAGMENT, type FragmentEntry } from './data/cv';
+import { LiquidNavDock } from './components/LiquidNavDock';
+import {
+  BLOG_FRAGMENTS,
+  CHAPTERS,
+  UNLOCK_MINI_FRAGMENT,
+  type FragmentEntry,
+} from './data/cv';
 import type {
   BacklandsStageController,
   StageTelemetry,
@@ -19,6 +23,9 @@ import type {
 
 const LazyMiniPdfViewer = lazy(() =>
   import('./components/MiniPdfViewer').then((m) => ({ default: m.MiniPdfViewer }))
+);
+const LazyBlogReaderModal = lazy(() =>
+  import('./components/BlogReaderModal').then((m) => ({ default: m.BlogReaderModal }))
 );
 
 function getInitialChapterIndex(): number {
@@ -55,6 +62,11 @@ export function App() {
   const [activePdf, setActivePdf] = useState<FragmentEntry | null>(() =>
     new URLSearchParams(window.location.search).has('miniPdf') ? UNLOCK_MINI_FRAGMENT : null
   );
+  const [activeBlog, setActiveBlog] = useState<FragmentEntry | null>(() => {
+    const blogParam = new URLSearchParams(window.location.search).get('blog');
+    if (!blogParam) return null;
+    return BLOG_FRAGMENTS.find((b) => b.blogSlug === blogParam || b.id === blogParam) ?? null;
+  });
   const [toast, setToast] = useState<string | null>(null);
   const [forceProxy] = useState<boolean>(() =>
     new URLSearchParams(window.location.search).has('previewProxy')
@@ -79,6 +91,7 @@ export function App() {
     setChapterIndex(wrapped);
     if (CHAPTERS[wrapped]?.id !== 'fragments') {
       setActivePdf(null);
+      setActiveBlog(null);
     }
     if (CHAPTERS[wrapped]?.id !== 'lab') {
       setDragOverMedia(false);
@@ -169,6 +182,10 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
+        if (activeBlog) {
+          setActiveBlog(null);
+          return;
+        }
         if (activePdf) {
           setActivePdf(null);
           return;
@@ -178,6 +195,8 @@ export function App() {
         }
         return;
       }
+
+      if (activeBlog) return;
 
       if (e.key === 'ArrowRight') {
         e.preventDefault();
@@ -195,13 +214,13 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activePdf, chapterIndex, goToChapter, inspectMode]);
+  }, [activeBlog, activePdf, chapterIndex, goToChapter, inspectMode]);
 
-  // Wheel / trackpad spatial chapter stepping (yields when scrolling inside embedded PDF mini-viewer)
+  // Wheel / trackpad spatial chapter stepping (yields when scrolling inside embedded PDF mini-viewer or blog reader)
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('[data-mini-pdf-viewer="true"]')) {
+      if (target?.closest('[data-mini-pdf-viewer="true"], [data-blog-reader="true"]')) {
         return;
       }
       const scrollPane = target?.closest('.bk-scroll-pane') as HTMLElement | null;
@@ -422,7 +441,13 @@ export function App() {
                   onNextChapter={() => goToChapter(chapterIndex + 1)}
                   activePdfId={activePdf?.id ?? null}
                   onTogglePdf={(fragment) => {
+                    setActiveBlog(null);
                     setActivePdf((curr) => (curr?.id === fragment.id ? null : fragment));
+                  }}
+                  activeBlogSlug={activeBlog?.blogSlug ?? null}
+                  onOpenBlog={(fragment) => {
+                    setActivePdf(null);
+                    setActiveBlog(fragment);
                   }}
                   onTriggerImageUpload={() => fileInputRef.current?.click()}
                   onSculptPhotoUrl={(url, title) => void handleSculptPhotoUrl(url, title)}
@@ -438,53 +463,16 @@ export function App() {
           </div>
         </main>
 
-        {/* Frosted Glass Horizon Navigation Dock */}
-        <footer className="bk-compact-footer shrink-0 flex justify-center px-2 sm:px-4 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:pb-6 pointer-events-none">
-          <nav
-            data-ui-interactive="true"
-            aria-label="Living CV chapters"
-            className="bk-glass pointer-events-auto inline-flex items-center gap-0 sm:gap-1 p-1 sm:p-1.5 rounded-full max-w-full overflow-x-auto"
-          >
-            <button
-              type="button"
-              onClick={() => goToChapter(chapterIndex - 1)}
-              aria-label="Previous chapter"
-              className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-transparent border-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 transition-colors cursor-pointer shrink-0"
-            >
-              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
-
-            {CHAPTERS.map((ch, idx) => {
-              const active = idx === chapterIndex;
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  onClick={() => {
-                    setInspectMode(false);
-                    goToChapter(idx);
-                  }}
-                  aria-current={active ? 'page' : undefined}
-                  className={`px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10.5px] sm:text-[13px] whitespace-nowrap transition-all border-0 cursor-pointer shrink-0 ${
-                    active
-                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
-                      : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 font-medium'
-                  }`}
-                >
-                  {ch.navLabel}
-                </button>
-              );
-            })}
-
-            <button
-              type="button"
-              onClick={() => goToChapter(chapterIndex + 1)}
-              aria-label="Next chapter"
-              className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-transparent border-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/6 transition-colors cursor-pointer shrink-0"
-            >
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </nav>
+        {/* Unboxed Floating Organic Amoeba Navigation */}
+        <footer className="bk-compact-footer shrink-0 flex justify-center px-2 sm:px-4 pt-2 pb-[max(0.95rem,env(safe-area-inset-bottom))] sm:pb-6 pointer-events-none">
+          <LiquidNavDock
+            chapters={CHAPTERS}
+            activeIndex={chapterIndex}
+            onSelect={(idx) => {
+              setInspectMode(false);
+              goToChapter(idx);
+            }}
+          />
         </footer>
       </div>
 
@@ -499,6 +487,17 @@ export function App() {
               setActivePdf(null);
             }}
             onFlipPage={() => audioRef.current?.playClick()}
+          />
+        </Suspense>
+      )}
+
+      {/* Magazine Editorial Blog Reader Overlay (lazy-loaded; keeps PWA navigation seamless) */}
+      {activeBlog && (
+        <Suspense fallback={null}>
+          <LazyBlogReaderModal
+            entry={activeBlog}
+            onClose={() => setActiveBlog(null)}
+            onPlayClick={() => audioRef.current?.playClick()}
           />
         </Suspense>
       )}

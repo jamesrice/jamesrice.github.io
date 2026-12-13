@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Seeing Around Corners Is Just Mileage With the Lights On — James Rice · BACKLANDS</title>
+    <meta name="description" content="The people who see what&#39;s coming aren&#39;t psychic. They&#39;ve driven this road before, and they still care enough to look. Lose either half and you stall." />
+    <link rel="canonical" href="https://backlands.com/blogs/seeing-around-corners/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="BACKLANDS — James Rice" />
+    <meta property="og:title" content="Seeing Around Corners Is Just Mileage With the Lights On" />
+    <meta property="og:description" content="The people who see what&#39;s coming aren&#39;t psychic. They&#39;ve driven this road before, and they still care enough to look. Lose either half and you stall." />
+    <meta property="og:url" content="https://backlands.com/blogs/seeing-around-corners/" />
+    <meta property="og:image" content="https://backlands.com/assets/img/blogs/seeing-around-corners.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Seeing Around Corners Is Just Mileage With the Lights On" />
+    <meta name="twitter:description" content="The people who see what&#39;s coming aren&#39;t psychic. They&#39;ve driven this road before, and they still care enough to look. Lose either half and you stall." />
+    <meta name="twitter:image" content="https://backlands.com/assets/img/blogs/seeing-around-corners.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Seeing Around Corners Is Just Mileage With the Lights On","description":"The people who see what's coming aren't psychic. They've driven this road before, and they still care enough to look. Lose either half and you stall.","image":"https://backlands.com/assets/img/blogs/seeing-around-corners.jpg","datePublished":"2026-12-12","author":{"@type":"Person","name":"James Rice","url":"https://backlands.com"},"publisher":{"@type":"Person","name":"James Rice — Backlands","url":"https://backlands.com"},"mainEntityOfPage":"https://backlands.com/blogs/seeing-around-corners/"}</script>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; min-height: 100%; }
+      /* ==========================================================================
+   BACKLANDS EDITORIAL MAGAZINE READER — Shared Stylesheet
+   Used both by the in-app BlogReaderModal overlay AND standalone
+   /blogs/<slug>/index.html pages so every device gets identical magazine craft.
+   ========================================================================== */
+
+.bk-blog-surface {
+  --blog-bg: #080b09;
+  --blog-elevated: rgba(18, 24, 20, 0.86);
+  --blog-card: rgba(255, 255, 255, 0.032);
+  --blog-ink: #eef2ec;
+  --blog-body: #d5dcd3;
+  --blog-muted: #98a69a;
+  --blog-dim: #6f7d72;
+  --blog-accent: #aaf714;
+  --blog-accent-ink: #070a08;
+  --blog-gold: #d4a259;
+  --blog-hairline: rgba(241, 245, 240, 0.11);
+  --blog-hairline-strong: rgba(241, 245, 240, 0.2);
+  --blog-quote-bg: linear-gradient(135deg, rgba(170, 247, 20, 0.05), rgba(212, 162, 89, 0.04));
+  --blog-font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --blog-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  background-color: var(--blog-bg);
+  color: var(--blog-ink);
+  font-family: var(--blog-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 240ms ease, color 240ms ease;
+}
+
+.bk-blog-surface[data-blog-theme='paper'] {
+  --blog-bg: #f6f2ea;
+  --blog-elevated: rgba(246, 242, 234, 0.92);
+  --blog-card: rgba(20, 26, 22, 0.036);
+  --blog-ink: #141916;
+  --blog-body: #252d27;
+  --blog-muted: #546056;
+  --blog-dim: #707c72;
+  --blog-accent: #316900;
+  --blog-accent-ink: #f6f2ea;
+  --blog-gold: #9a691c;
+  --blog-hairline: rgba(20, 25, 22, 0.12);
+  --blog-hairline-strong: rgba(20, 25, 22, 0.22);
+  --blog-quote-bg: linear-gradient(135deg, rgba(49, 105, 0, 0.05), rgba(154, 105, 28, 0.06));
+}
+
+/* Sticky minimal magazine topbar */
+.bk-blog-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  background: var(--blog-elevated);
+  border-bottom: 1px solid var(--blog-hairline);
+}
+
+.bk-blog-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bk-blog-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--blog-gold), var(--blog-accent));
+  transition: width 80ms linear;
+}
+
+.bk-blog-topbar-inner {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0.85rem clamp(1rem, 3vw, 2rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bk-blog-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--blog-ink);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 0.35rem 0.5rem 0.35rem 0.15rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.bk-blog-back:hover {
+  color: var(--blog-accent);
+}
+
+.bk-blog-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bk-blog-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--blog-hairline-strong);
+  background: var(--blog-card);
+  color: var(--blog-ink);
+  font-family: var(--blog-font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+}
+
+.bk-blog-pill-btn:hover {
+  border-color: var(--blog-accent);
+  color: var(--blog-accent);
+}
+
+@media (max-width: 640px) {
+  .bk-blog-hide-mobile {
+    display: none;
+  }
+}
+
+/* Magazine Masthead + Wide Hero Stage */
+.bk-blog-shell {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: clamp(2.1rem, 5vw, 4.2rem) clamp(1.1rem, 3.5vw, 2.25rem) clamp(4.5rem, 8vw, 6.5rem);
+}
+
+.bk-blog-header {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.bk-blog-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.9rem;
+  font-family: var(--blog-font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blog-gold);
+  margin-bottom: 1.15rem;
+}
+
+.bk-blog-kicker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--blog-accent);
+  display: inline-block;
+}
+
+.bk-blog-title {
+  margin: 0;
+  font-size: clamp(2rem, 1.3rem + 3vw, 3.7rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.036em;
+  color: var(--blog-ink);
+  text-wrap: balance;
+}
+
+.bk-blog-dek {
+  margin: 1.3rem 0 0;
+  font-family: var(--blog-font-sans);
+  font-size: clamp(1.12rem, 1.02rem + 0.5vw, 1.4rem);
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--blog-muted);
+  max-width: 58ch;
+  text-wrap: pretty;
+}
+
+.bk-blog-byline {
+  margin-top: 1.7rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--blog-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.84rem;
+  color: var(--blog-muted);
+}
+
+.bk-blog-byline strong {
+  color: var(--blog-ink);
+  font-weight: 700;
+}
+
+.bk-blog-byline-meta {
+  font-family: var(--blog-font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--blog-dim);
+}
+
+/* Wide Editorial Hero Frame (breaks wider than prose column) */
+.bk-blog-hero {
+  margin: clamp(1.8rem, 4vw, 2.9rem) auto clamp(2.1rem, 4.5vw, 3.2rem);
+  max-width: 960px;
+}
+
+.bk-blog-hero-frame {
+  position: relative;
+  border-radius: clamp(0.75rem, 1.4vw, 1.25rem);
+  overflow: hidden;
+  border: 1px solid var(--blog-hairline);
+  background: #0d100e;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
+}
+
+.bk-blog-surface[data-blog-theme='paper'] .bk-blog-hero-frame {
+  box-shadow: 0 22px 54px rgba(20, 25, 22, 0.14);
+}
+
+.bk-blog-hero-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1400 / 940;
+  object-fit: cover;
+}
+
+.bk-blog-hero figcaption {
+  margin-top: 0.75rem;
+  font-family: var(--blog-font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--blog-dim);
+  text-align: right;
+}
+
+/* Focused 65ch Magazine Reading Column */
+.bk-blog-prose {
+  max-width: 68ch;
+  margin: 0 auto;
+  font-size: clamp(1.0625rem, 1.01rem + 0.24vw, 1.1875rem);
+  line-height: 1.78;
+  color: var(--blog-body);
+}
+
+.bk-blog-prose p {
+  margin: 0 0 1.42em;
+  text-wrap: pretty;
+}
+
+/* Crisp editorial lead-in on the opening narrative paragraph (never collides with short punchy openers) */
+.bk-blog-prose p.bk-blog-lead {
+  font-size: clamp(1.16rem, 1.08rem + 0.35vw, 1.34rem);
+  line-height: 1.56;
+  font-weight: 500;
+  color: var(--blog-ink);
+  letter-spacing: -0.012em;
+  margin-bottom: 1.55em;
+}
+
+.bk-blog-prose h2 {
+  margin: 2.75rem 0 1rem;
+  font-family: var(--blog-font-sans);
+  font-size: clamp(1.42rem, 1.2rem + 0.9vw, 1.92rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.028em;
+  color: var(--blog-ink);
+  text-wrap: balance;
+}
+
+.bk-blog-prose h3 {
+  margin: 2rem 0 0.75rem;
+  font-family: var(--blog-font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blog-gold);
+}
+
+.bk-blog-prose strong {
+  color: var(--blog-ink);
+  font-weight: 700;
+}
+
+.bk-blog-prose em {
+  font-style: italic;
+}
+
+.bk-blog-prose a {
+  color: var(--blog-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.bk-blog-prose hr {
+  border: 0;
+  border-top: 1px solid var(--blog-hairline-strong);
+  margin: 3rem 0 2.2rem;
+}
+
+/* Executive Brief ("Short version") — classic magazine ruled inset (top accent rule + bottom hairline, zero side-tab bar) */
+.bk-blog-brief {
+  margin: 0 0 2.6rem;
+  padding: clamp(1.3rem, 2.8vw, 1.75rem) clamp(1.15rem, 2.6vw, 1.65rem);
+  background: var(--blog-card);
+  border-top: 2px solid var(--blog-accent);
+  border-bottom: 1px solid var(--blog-hairline-strong);
+}
+
+.bk-blog-brief-label {
+  font-family: var(--blog-font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--blog-accent);
+  margin: 0 0 0.95rem;
+}
+
+.bk-blog-brief ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.78rem;
+}
+
+.bk-blog-brief li {
+  position: relative;
+  padding-left: 1.25rem;
+  font-size: clamp(0.95rem, 0.92rem + 0.16vw, 1.03rem);
+  line-height: 1.58;
+  color: var(--blog-ink);
+}
+
+.bk-blog-brief li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--blog-gold);
+}
+
+/* Oversized Magazine Stat Callout Band */
+.bk-blog-stat {
+  margin: 2.3rem clamp(-1.75rem, -2vw, 0rem);
+  padding: clamp(1.35rem, 3vw, 1.9rem) clamp(1.25rem, 3vw, 2rem);
+  border-radius: 1rem;
+  background: var(--blog-quote-bg);
+  border: 1px solid var(--blog-hairline);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 1rem 1.75rem;
+}
+
+.bk-blog-stat-num {
+  font-family: var(--blog-font-sans);
+  font-size: clamp(2.65rem, 2.1rem + 2.4vw, 4.1rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--blog-accent);
+  white-space: nowrap;
+}
+
+.bk-blog-stat-body {
+  font-size: clamp(0.98rem, 0.95rem + 0.18vw, 1.08rem);
+  line-height: 1.62;
+  color: var(--blog-ink);
+}
+
+.bk-blog-stat-cite {
+  display: block;
+  margin-top: 0.55rem;
+  font-family: var(--blog-font-mono);
+  font-size: 0.8rem;
+  font-style: normal;
+  line-height: 1.5;
+  color: var(--blog-dim);
+}
+
+@media (max-width: 640px) {
+  .bk-blog-stat {
+    margin-left: 0;
+    margin-right: 0;
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+}
+
+/* Dramatic Editorial Pull Quote */
+.bk-blog-quote {
+  margin: 2.5rem clamp(-1.5rem, -1.8vw, 0rem);
+  padding: 1.65rem clamp(1.2rem, 3vw, 2rem);
+  border-top: 1px solid var(--blog-gold);
+  border-bottom: 1px solid var(--blog-hairline-strong);
+  background: var(--blog-quote-bg);
+}
+
+.bk-blog-quote p {
+  margin: 0;
+  font-family: var(--blog-font-sans);
+  font-size: clamp(1.35rem, 1.12rem + 0.95vw, 1.82rem);
+  line-height: 1.34;
+  font-style: italic;
+  font-weight: 600;
+  color: var(--blog-ink);
+  letter-spacing: -0.022em;
+}
+
+@media (max-width: 640px) {
+  .bk-blog-quote {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+/* Numbered Action Playbook (01 - 05) */
+.bk-blog-playbook {
+  margin: 1.4rem 0 2.35rem;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--blog-hairline);
+}
+
+.bk-blog-playbook li {
+  display: grid;
+  grid-template-columns: 2.4rem 1fr;
+  gap: 0.85rem;
+  padding: 1.05rem 0;
+  border-bottom: 1px solid var(--blog-hairline);
+  font-size: clamp(0.98rem, 0.94rem + 0.2vw, 1.08rem);
+  line-height: 1.65;
+}
+
+.bk-blog-step-num {
+  font-family: var(--blog-font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--blog-accent);
+  padding-top: 0.24rem;
+  letter-spacing: 0.06em;
+}
+
+/* Standard Bullet Lists */
+.bk-blog-list {
+  margin: 1.1rem 0 1.6rem;
+  padding-left: 1.35rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+/* Academic / Editorial Sources Colophon */
+.bk-blog-sources {
+  margin-top: 2.6rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--blog-hairline-strong);
+}
+
+.bk-blog-sources h3 {
+  margin: 0 0 0.9rem;
+}
+
+.bk-blog-sources ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.bk-blog-sources li {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--blog-muted);
+  padding-left: 1rem;
+  position: relative;
+}
+
+.bk-blog-sources li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: var(--blog-gold);
+}
+
+/* Footer Signoff */
+.bk-blog-footer {
+  max-width: 68ch;
+  margin: 3.2rem auto 0;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--blog-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.bk-blog-signoff {
+  font-size: 0.85rem;
+  color: var(--blog-muted);
+}
+
+.bk-blog-signoff strong {
+  color: var(--blog-ink);
+}
+
+    </style>
+  </head>
+  <body class="bk-blog-surface" data-blog-theme="dark">
+    <header class="bk-blog-topbar">
+      <div class="bk-blog-topbar-inner">
+        <a class="bk-blog-back" href="/?space=fragments">
+          <span aria-hidden="true">←</span>
+          <span>Back to Fragments</span>
+        </a>
+        <div class="bk-blog-controls">
+          <button type="button" class="bk-blog-pill-btn" id="bk-theme-toggle" aria-label="Toggle reading theme">
+            Paper Mode
+          </button>
+          <button type="button" class="bk-blog-pill-btn" id="bk-copy-link">
+            Share
+          </button>
+        </div>
+      </div>
+      <div class="bk-blog-progress-track" aria-hidden="true">
+        <div class="bk-blog-progress-bar" id="bk-progress-bar"></div>
+      </div>
+    </header>
+
+    <main class="bk-blog-shell">
+      <article>
+        <header class="bk-blog-header">
+          <h1 class="bk-blog-title">Seeing Around Corners Is Just Mileage With the Lights On</h1>
+          <p class="bk-blog-dek">The people who see what's coming aren't psychic. They've driven this road before, and they still care enough to look. Lose either half and you stall.</p>
+          <div class="bk-blog-byline">
+            <span>By <strong>James Rice</strong></span>
+            <span class="bk-blog-byline-meta">December 2026 · 4 min read · Backlands</span>
+          </div>
+        </header>
+
+        <figure class="bk-blog-hero">
+        <div class="bk-blog-hero-frame">
+          <img src="/assets/img/blogs/seeing-around-corners.jpg" alt="Editorial portrait of a woman in a sculptural crimson dress standing at an emerald-paneled corner holding a gold-framed convex mirror reflecting a Doberman down a velvet hallway." width="1400" height="940" fetchpriority="high" />
+        </div>
+        <figcaption>Mileage with the lights on — looking around the corner before you reach it.</figcaption>
+      </figure>
+
+        <div class="bk-blog-prose">
+          <aside class="bk-blog-brief" aria-label="Short version"><p class="bk-blog-brief-label">Short version</p><ul><li>Seeing around corners is pattern recognition. The corner isn't new to you, so you slow down less.</li><li>Experience alone curdles into cynicism. Enthusiasm alone becomes tool tourism. You need both, in the same head.</li><li>The labour market is already paying for this: AI-adopting firms are adding senior people and shedding junior ones.</li><li>Put your most experienced people's hands on the tools every week. Delegating curiosity is how veterans go blind.</li></ul></aside>
+<p class="bk-blog-lead">Speed is a factor of experience. Give us a day and we know your customer.</p>
+<p>That's the answer to the question every CEO is quietly asking right now: why pay for thirty years of experience when the machine is right there? Why not have the team build the whole thing themselves in an AI tool by Friday?</p>
+<p>Because the machine doesn't know which corner is coming. Experience does. Remember when a website rebuild meant six months of personas and another six of wireframes? That whole world has collapsed. The people who watched it collapse are exactly the ones who can see what's collapsing next.</p>
+<h2>Why can some people see around corners?</h2>
+<p>Because for them it isn't a corner. It's a road they've driven, with the lights on. Pattern recognition is the least glamorous superpower in business, and right now it's the most valuable one.</p>
+<p>Information is free now. You can learn everything about a category, an industry and an audience in five seconds. You walk into the room already an expert, and so does everyone else. What nobody can download is the scar tissue: knowing which of the twelve plausible options died the last three times someone tried it.</p>
+<p>The market is pricing that in. Bharat Chandar of Stanford and Bouke Klein Teeselink of King's College London studied 1.25 billion job ads across 41 countries.</p>
+<figure class="bk-blog-stat"><div class="bk-blog-stat-num">6.7%</div><figcaption class="bk-blog-stat-body">growth in senior employment at firms that adopt AI, while junior employment at those firms fell 2.5%.<cite class="bk-blog-stat-cite">Chandar and Klein Teeselink, &quot;How Does AI Change Labor Demand? Evidence from 41 Countries,&quot; King's College London, October 2026</cite></figcaption></figure>
+<p>The machines are doing the junior work. Companies are paying for the people who know what to point them at.</p>
+<h2>Then why isn't experience enough?</h2>
+<p>Because experience left alone turns into cynicism, and cynicism is just pattern recognition that stopped checking whether the pattern still holds.</p>
+<p>Every veteran knows the move. You've seen enough hype cycles to be right about most of them, so you stop looking. You call your peers &quot;behind&quot; right up until they show you their clients bring AI output to them every single day. Then the one that's real goes past while you're still explaining why it isn't.</p>
+<p>The honest fix starts with one sentence:</p>
+<blockquote class="bk-blog-quote"><p>&quot;My cynicism is also holding me back.&quot;</p></blockquote>
+<h2>What does enthusiasm actually add?</h2>
+<p>It keeps your hands on the machine. AI is f'ing fast, and that's exactly why it's worth loving. But.</p>
+<p>The &quot;but&quot; matters. Some mornings you'll wake up disappointed at how fast we got here. Enthusiasm isn't cheerleading. It's the willingness to keep touching the thing even when it unsettles you. A strategist who can't touch the machine can't steer it.</p>
+<p>And the learning curve is shorter than veterans fear. People get capable fast. Give them 45 minutes and they're off to the races. Forty-five minutes gets you started. Practice gets you good. The only thing that gets you nowhere is waiting.</p>
+<p>Enthusiasm without experience has its own failure mode: tool tourism, and too much of it will kill you. Plenty of eager teams are bolting AI onto everything and redesigning nothing. Enthusiasm finds the tools. Experience knows which workflow deserves them.</p>
+<h2>So who's actually slow?</h2>
+<p>The organizations where those two things live in different heads. The senior people have the judgment but delegated the curiosity. The junior people have the curiosity but nobody upstairs to tell them which corner is coming.</p>
+<figure class="bk-blog-stat"><div class="bk-blog-stat-num">6%</div><figcaption class="bk-blog-stat-body">of companies qualify as AI high performers in McKinsey's 2026 State of AI survey of 1,719 respondents, unchanged from 2025. Nearly three-quarters of them say they've fundamentally redesigned workflows.<cite class="bk-blog-stat-cite">McKinsey &amp; Company, August 2026</cite></figcaption></figure>
+<p>Unchanged. A full year of the fastest tools in history and the leading pack didn't grow. It's all going to happen faster than you think. The technology has kept that promise. Most organizations haven't, and the gap between those two speeds is where reputations get made and lost.</p>
+<h2>What to do</h2>
+<ol class="bk-blog-playbook"><li><span class="bk-blog-step-num">01</span><div><strong>Put senior hands on the tools every week.</strong> Not a demo from the innovation team. An hour, a real workflow, your own login.</div></li><li><span class="bk-blog-step-num">02</span><div><strong>Run 45 minutes, then a live job.</strong> Train fast, then pick one repetitive workflow and automate it this month. Practice beats curriculum.</div></li><li><span class="bk-blog-step-num">03</span><div><strong>Retest your old verdicts.</strong> List three AI conclusions you reached more than six months ago and test them again. The tool you wrote off in spring may be the one your competitor shipped with in the fall.</div></li><li><span class="bk-blog-step-num">04</span><div><strong>Pair experience with curiosity on purpose.</strong> Put a senior person and a junior person on the same piece of generative work: one brings the pattern, the other brings the reps.</div></li><li><span class="bk-blog-step-num">05</span><div><strong>Make the sprint the default.</strong> If experience lets you know a customer within a day, stop scoping work as if you need six months to learn it.</div></li></ol>
+<p>The corner was always there. Experience tells you it's coming. Enthusiasm makes you go and look.</p>
+<section class="bk-blog-sources" aria-label="Sources"><h3>Sources</h3><ul><li>Bharat Chandar and Bouke Klein Teeselink, &quot;How Does AI Change Labor Demand? Evidence from 41 Countries,&quot; Stanford Digital Economy Lab / King's College London, released 21 September 2026; KCL news release, 6 October 2026. <a href="https://www.kcl.ac.uk/news/ai-adoption-linked-to-increase-in-employment-globally" target="_blank" rel="noopener noreferrer">kcl.ac.uk/news/ai-adoption-linked-to-increase-in-employment-globally</a> · <a href="https://digitaleconomy.stanford.edu/publication/how-does-ai-change-labor-demand" target="_blank" rel="noopener noreferrer">digitaleconomy.stanford.edu/publication/how-does-ai-change-labor-demand</a></li><li>McKinsey &amp; Company, &quot;The state of AI in 2026: On the road to ROI,&quot; 25 August 2026. <a href="https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai" target="_blank" rel="noopener noreferrer">mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai</a></li></ul></section>
+        </div>
+
+        <footer class="bk-blog-footer">
+          <div class="bk-blog-signoff">
+            <strong>James Rice</strong> — CEO of Fiction Tribe™ · Backlands
+          </div>
+          <a class="bk-blog-pill-btn" href="/?space=fragments">← All Fragments</a>
+        </footer>
+      </article>
+    </main>
+
+    <script>
+      (() => {
+        const body = document.body;
+        const themeBtn = document.getElementById('bk-theme-toggle');
+        const copyBtn = document.getElementById('bk-copy-link');
+        const progress = document.getElementById('bk-progress-bar');
+
+        const applyTheme = (mode) => {
+          body.setAttribute('data-blog-theme', mode);
+          if (themeBtn) themeBtn.textContent = mode === 'paper' ? 'Obsidian Mode' : 'Paper Mode';
+        };
+        try {
+          const saved = localStorage.getItem('bk-blog-theme');
+          if (saved === 'paper' || saved === 'dark') applyTheme(saved);
+        } catch {}
+
+        themeBtn?.addEventListener('click', () => {
+          const next = body.getAttribute('data-blog-theme') === 'paper' ? 'dark' : 'paper';
+          applyTheme(next);
+          try { localStorage.setItem('bk-blog-theme', next); } catch {}
+        });
+
+        copyBtn?.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            copyBtn.textContent = 'Copied';
+            setTimeout(() => { copyBtn.textContent = 'Share'; }, 1800);
+          } catch {}
+        });
+
+        const updateProgress = () => {
+          const doc = document.documentElement;
+          const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+          const pct = Math.min(100, Math.max(0, (window.scrollY / max) * 100));
+          if (progress) progress.style.width = pct.toFixed(1) + '%';
+        };
+        window.addEventListener('scroll', updateProgress, { passive: true });
+        window.addEventListener('resize', updateProgress, { passive: true });
+        updateProgress();
+      })();
+    </script>
+  </body>
+</html>

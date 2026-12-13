@@ -30,6 +30,10 @@ export interface FragmentEntry {
   href: string;
   embedSrc?: string;
   embedInPagePdf?: boolean;
+  blogSlug?: string;
+  subtitle?: string;
+  readTime?: string;
+  heroImage?: string;
   format: string;
 }
 
@@ -355,18 +359,25 @@ const CORE_FRAGMENTS: ReadonlyArray<FragmentEntry> = [
   },
 ];
 
-/** Automated blog articles published to backlands.com/blogs via src/data/blogs.json. */
+/** Automated blog articles published to backlands.com/blogs via content/blogs/*.md -> src/data/blogs.json. */
 export const BLOG_FRAGMENTS: ReadonlyArray<FragmentEntry> = (
-  blogEntries as ReadonlyArray<Partial<FragmentEntry>>
-).map((entry, idx) => ({
-  id: entry.id ?? `blog-${idx + 1}`,
-  title: entry.title ?? 'Untitled Dispatch',
-  topic: entry.topic ?? '',
-  date: entry.date ?? '',
-  location: entry.location ?? 'Backlands',
-  href: entry.href ?? '/blogs/',
-  format: entry.format ?? 'Blog',
-}));
+  blogEntries as ReadonlyArray<Partial<FragmentEntry> & { slug?: string }>
+).map((entry, idx) => {
+  const slug = entry.slug ?? entry.id ?? `blog-${idx + 1}`;
+  return {
+    id: entry.id ?? slug,
+    blogSlug: slug,
+    title: entry.title ?? 'Untitled Dispatch',
+    subtitle: entry.subtitle,
+    topic: entry.topic ?? entry.subtitle ?? '',
+    date: entry.date ?? '',
+    readTime: entry.readTime,
+    location: entry.location ?? 'Backlands',
+    href: entry.href ?? `/blogs/${slug}/`,
+    heroImage: entry.heroImage,
+    format: entry.format ?? 'Blog',
+  };
+});
 
 export const FRAGMENTS: ReadonlyArray<FragmentEntry> = [...BLOG_FRAGMENTS, ...CORE_FRAGMENTS];
 

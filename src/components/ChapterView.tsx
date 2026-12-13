@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import {
+  BLOG_FRAGMENTS,
   CAREER_HISTORY,
   CARES,
   CONTACT_INFO,
@@ -29,6 +31,8 @@ interface ChapterViewProps {
   onNextChapter: () => void;
   activePdfId: string | null;
   onTogglePdf: (fragment: FragmentEntry) => void;
+  activeBlogSlug: string | null;
+  onOpenBlog: (fragment: FragmentEntry) => void;
   onTriggerImageUpload: () => void;
   onSculptPhotoUrl: (imageUrl: string, title: string) => void;
   onPlayClick: () => void;
@@ -77,6 +81,8 @@ export function ChapterView({
   onNextChapter,
   activePdfId,
   onTogglePdf,
+  activeBlogSlug,
+  onOpenBlog,
   onTriggerImageUpload,
   onSculptPhotoUrl,
   onPlayClick,
@@ -87,6 +93,7 @@ export function ChapterView({
   const [activeVentureId, setActiveVentureId] = useState<string>(VENTURES[0].id);
   const [activeHistoryId, setActiveHistoryId] = useState<string>(CAREER_HISTORY[0].id);
   const [activeEduId, setActiveEduId] = useState<string>(EDUCATION[0].id);
+  const [fragmentsFilter, setFragmentsFilter] = useState<'all' | 'blog' | 'decks'>('all');
 
   const [labTab, setLabTab] = useState<'play' | 'work'>(() =>
     new URLSearchParams(window.location.search).get('labTab') === 'work' ? 'work' : 'play'
@@ -330,23 +337,126 @@ export function ChapterView({
 
   if (chapter === 'fragments') {
     const miniPdfOpen = activePdfId === UNLOCK_MINI_FRAGMENT.id;
+    const hasBlogs = BLOG_FRAGMENTS.length > 0;
+    const visibleFragments =
+      fragmentsFilter === 'blog'
+        ? FRAGMENTS.filter((f) => Boolean(f.blogSlug))
+        : fragmentsFilter === 'decks'
+          ? FRAGMENTS.filter((f) => !f.blogSlug)
+          : FRAGMENTS;
+
     return (
-      <div key="fragments" className="max-w-[560px]">
+      <div key="fragments" className="max-w-[590px]">
         <h2 className={SECTION_HEADLINE_CLASS}>
           The post-creative world begs for human ingenuity.
         </h2>
 
-        <p className="mt-2.5 sm:mt-3 mb-0 text-[0.88rem] sm:text-[0.95rem] leading-[1.48] text-[var(--muted)] max-w-[50ch]">
+        <p className="mt-2.5 sm:mt-3 mb-0 text-[0.88rem] sm:text-[0.95rem] leading-[1.48] text-[var(--muted)] max-w-[52ch]">
           AI can give you thousands of answers, but still requires human imagination to guide it.
-          Perspectives, dispatches, and field decks on story, brand, and creative velocity.
+          Essays, dispatches, and field decks on story, brand, and creative velocity.
         </p>
+
+        {hasBlogs && (
+          <div
+            data-ui-interactive="true"
+            className="mt-3 sm:mt-3.5 inline-flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-full bg-white/5 border border-[var(--hairline)]"
+          >
+            {(
+              [
+                ['all', 'All'],
+                ['blog', `Blog (${BLOG_FRAGMENTS.length})`],
+                ['decks', 'Decks'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  onPlayClick();
+                  setFragmentsFilter(key);
+                }}
+                aria-pressed={fragmentsFilter === key}
+                className={`px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-colors border-0 cursor-pointer ${
+                  fragmentsFilter === key
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <ul
           data-ui-interactive="true"
-          className="mt-3.5 sm:mt-5 m-0 p-0 list-none border-t border-[var(--hairline)]"
+          className="mt-3 sm:mt-4 m-0 p-0 list-none border-t border-[var(--hairline)]"
         >
-          {FRAGMENTS.map((item) => {
+          {visibleFragments.map((item) => {
             const isPdfOpen = activePdfId === item.id;
+            const isBlogOpen = Boolean(item.blogSlug && activeBlogSlug === item.blogSlug);
+
+            if (item.blogSlug) {
+              return (
+                <li key={item.id} className="border-b border-[var(--hairline)]">
+                  <button
+                    type="button"
+                    onClick={() => onOpenBlog(item)}
+                    aria-expanded={isBlogOpen}
+                    className={`group w-full text-left border-0 py-2.5 sm:py-3 px-1.5 flex items-start sm:items-center justify-between gap-3 sm:gap-5 text-inherit transition-colors cursor-pointer ${
+                      isBlogOpen ? 'bg-[var(--accent-soft)]' : 'bg-transparent hover:bg-white/4'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      {item.heroImage && (
+                        <span className="hidden sm:block shrink-0 w-12 h-9 mt-0.5 rounded-md overflow-hidden border border-white/14 bg-black/50">
+                          <img
+                            src={item.heroImage}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] leading-[1.28] transition-colors ${
+                              isBlogOpen
+                                ? 'text-[var(--accent)]'
+                                : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
+                            }`}
+                          >
+                            {item.title}
+                          </span>
+                          <BookOpen
+                            className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                              isBlogOpen
+                                ? 'text-[var(--accent)]'
+                                : 'text-[var(--accent)]/80 group-hover:text-[var(--accent)]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch] line-clamp-2">
+                          {item.topic}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5 shrink-0 text-[11px] text-[var(--dim)]">
+                      <span className="font-semibold text-[var(--accent)]">
+                        {item.readTime ?? item.format}
+                      </span>
+                      <span className="font-medium whitespace-nowrap">
+                        {renderMixedDate(item.date)}
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              );
+            }
+
             if (item.embedInPagePdf) {
               return (
                 <li key={item.id} className="border-b border-[var(--hairline)]">

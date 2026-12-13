@@ -1,1 +1,25 @@
-[]
+[
+  {
+    "id": "seeing-around-corners",
+    "slug": "seeing-around-corners",
+    "title": "Seeing Around Corners Is Just Mileage With the Lights On",
+    "subtitle": "The people who see what's coming aren't psychic. They've driven this road before, and they still care enough to look. Lose either half and you stall.",
+    "topic": "Why pattern recognition plus hands-on enthusiasm beats cynicism and tool tourism in the AI era.",
+    "date": "December 2026",
+    "isoDate": "2026-12-12",
+    "location": "Backlands",
+    "format": "Blog",
+    "author": "James Rice",
+    "readTime": "4 min read",
+    "href": "/blogs/seeing-around-corners/",
+    "heroImage": "/assets/img/blogs/seeing-around-corners.jpg",
+    "heroAlt": "Editorial portrait of a woman in a sculptural crimson dress standing at an emerald-paneled corner holding a gold-framed convex mirror reflecting a Doberman down a velvet hallway.",
+    "heroCaption": "Mileage with the lights on — looking around the corner before you reach it.",
+    "tags": [
+      "AI Strategy",
+      "Leadership",
+      "Pattern Recognition",
+      "Creative Velocity"
+    ]
+  }
+]
