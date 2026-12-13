@@ -1,7 +1,12 @@
-import { ArrowLeft, ArrowUpRight, Check, Moon, Share2, Sun, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Share2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FragmentEntry } from '../data/cv';
 import '../styles/blogEditorial.css';
+
+interface ShortVersionPayload {
+  label: string;
+  items: string[];
+}
 
 interface BlogArticlePayload {
   id: string;
@@ -16,7 +21,7 @@ interface BlogArticlePayload {
   href: string;
   heroImage?: string;
   heroAlt?: string;
-  heroCaption?: string;
+  shortVersion?: ShortVersionPayload | null;
   html: string;
 }
 
@@ -38,16 +43,11 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
-  const [theme, setTheme] = useState<'dark' | 'paper'>(() => {
-    try {
-      return localStorage.getItem('bk-blog-theme') === 'paper' ? 'paper' : 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
+  const [briefOpen, setBriefOpen] = useState<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
+    setBriefOpen(false);
     const cached = articleCache.get(slug);
     if (cached) {
       setArticle(cached);
@@ -67,7 +67,7 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
         setArticle(data);
       })
       .catch(() => {
-        if (!cancelled) setError('Could not load this dispatch right now.');
+        if (!cancelled) setError('Could not load this article right now.');
       });
 
     return () => {
@@ -89,19 +89,6 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
     setProgress(Math.min(100, Math.max(0, (el.scrollTop / max) * 100)));
   };
 
-  const toggleTheme = () => {
-    onPlayClick?.();
-    setTheme((curr) => {
-      const next = curr === 'paper' ? 'dark' : 'paper';
-      try {
-        localStorage.setItem('bk-blog-theme', next);
-      } catch {
-        /* Ignore storage restrictions */
-      }
-      return next;
-    });
-  };
-
   const handleShare = async () => {
     onPlayClick?.();
     const shareUrl = `${window.location.origin}${entry.href}`;
@@ -114,6 +101,46 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
     }
   };
 
+  const renderBriefDrawer = (brief: ShortVersionPayload, attached: boolean) => (
+    <div className={attached ? 'bk-blog-brief-dock' : 'bk-blog-brief-standalone'}>
+      <button
+        type="button"
+        aria-expanded={briefOpen}
+        aria-controls="bk-short-version-panel"
+        onClick={() => {
+          onPlayClick?.();
+          setBriefOpen((v) => !v);
+        }}
+        className="bk-blog-brief-trigger"
+      >
+        <span className="bk-blog-brief-trigger-left">
+          <span className="bk-blog-brief-dot" aria-hidden="true" />
+          <span className="bk-blog-brief-label">{brief.label}</span>
+          <span className="bk-blog-brief-hint hidden sm:inline">
+            {briefOpen ? 'Hide summary' : `${brief.items.length} key takeaways`}
+          </span>
+        </span>
+        <span className="bk-blog-brief-chevron" aria-hidden="true">
+          <ChevronDown className="w-4 h-4" />
+        </span>
+      </button>
+
+      <div
+        id="bk-short-version-panel"
+        className="bk-blog-brief-panel"
+        data-open={briefOpen ? 'true' : 'false'}
+      >
+        <div className="bk-blog-brief-inner">
+          <ul className="bk-blog-brief-list">
+            {brief.items.map((itemHtml, idx) => (
+              <li key={idx} dangerouslySetInnerHTML={{ __html: itemHtml }} />
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div
       role="dialog"
@@ -121,7 +148,6 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
       aria-label={entry.title}
       data-ui-interactive="true"
       data-blog-reader="true"
-      data-blog-theme={theme}
       className="bk-blog-surface fixed inset-0 z-50 flex flex-col overflow-hidden select-text"
     >
       <header className="bk-blog-topbar shrink-0">
@@ -139,25 +165,6 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
           </button>
 
           <div className="bk-blog-controls">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'paper' ? 'Switch to Obsidian dark mode' : 'Switch to Paper reading mode'}
-              className="bk-blog-pill-btn"
-            >
-              {theme === 'paper' ? (
-                <>
-                  <Moon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Obsidian</span>
-                </>
-              ) : (
-                <>
-                  <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Paper</span>
-                </>
-              )}
-            </button>
-
             <button
               type="button"
               onClick={() => void handleShare()}
@@ -243,18 +250,22 @@ export function BlogReaderModal({ entry, onClose, onPlayClick }: BlogReaderModal
                 </div>
               </header>
 
-              {article.heroImage && (
+              {article.heroImage ? (
                 <figure className="bk-blog-hero">
-                  <div className="bk-blog-hero-frame">
-                    <img
-                      src={article.heroImage}
-                      alt={article.heroAlt || article.title}
-                      width={1400}
-                      height={940}
-                    />
+                  <div className="bk-blog-hero-card">
+                    <div className="bk-blog-hero-media">
+                      <img
+                        src={article.heroImage}
+                        alt={article.heroAlt || article.title}
+                        width={1400}
+                        height={940}
+                      />
+                    </div>
+                    {article.shortVersion && renderBriefDrawer(article.shortVersion, true)}
                   </div>
-                  {article.heroCaption && <figcaption>{article.heroCaption}</figcaption>}
                 </figure>
+              ) : (
+                article.shortVersion && renderBriefDrawer(article.shortVersion, false)
               )}
 
               <div

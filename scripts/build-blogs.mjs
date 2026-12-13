@@ -103,6 +103,7 @@ function renderMarkdownToEditorialHtml(markdown) {
   let i = 0;
   let assignedLead = false;
   let inSources = false;
+  let shortVersion = null;
 
   while (i < lines.length) {
     const rawLine = lines[i];
@@ -132,9 +133,7 @@ function renderMarkdownToEditorialHtml(markdown) {
       const alt = escapeAttr(imgMatch[1]);
       const src = escapeAttr(imgMatch[2]);
       htmlParts.push(
-        `<figure class="bk-blog-hero"><div class="bk-blog-hero-frame"><img src="${src}" alt="${alt}" loading="lazy" decoding="async" /></div>${
-          alt ? `<figcaption>${escapeHtml(imgMatch[1])}</figcaption>` : ''
-        }</figure>`
+        `<figure class="bk-blog-hero"><div class="bk-blog-hero-card"><div class="bk-blog-hero-media"><img src="${src}" alt="${alt}" loading="lazy" decoding="async" /></div></div></figure>`
       );
       i++;
       continue;
@@ -177,20 +176,20 @@ function renderMarkdownToEditorialHtml(markdown) {
       continue;
     }
 
-    // Executive Brief Card: **Short version** / **TL;DR** / **Key takeaways** followed by bullet list
+    // Executive Brief ("Short version") -> extracted so it attaches as the collapsible base of the hero image
     const briefMatch = line.match(/^\*\*(Short version|TL;DR|Key takeaways|In brief)\*\*$/i);
-    if (briefMatch) {
+    if (briefMatch && !shortVersion) {
       const label = briefMatch[1];
       i++;
       while (i < lines.length && !lines[i].trim()) i++;
-      const bullets = [];
+      const items = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        bullets.push(`<li>${formatInline(lines[i].trim().replace(/^[-*]\s+/, ''))}</li>`);
+        items.push(formatInline(lines[i].trim().replace(/^[-*]\s+/, '')));
         i++;
       }
-      htmlParts.push(
-        `<aside class="bk-blog-brief" aria-label="${escapeAttr(label)}"><p class="bk-blog-brief-label">${escapeHtml(label)}</p><ul>${bullets.join('')}</ul></aside>`
-      );
+      if (items.length > 0) {
+        shortVersion = { label, items };
+      }
       continue;
     }
 
@@ -271,7 +270,7 @@ function renderMarkdownToEditorialHtml(markdown) {
     htmlParts.push(`<p${cls}>${formatInline(para)}</p>`);
   }
 
-  return htmlParts.join('\n');
+  return { html: htmlParts.join('\n'), shortVersion };
 }
 
 function estimateReadTime(markdown) {
@@ -312,14 +311,39 @@ function buildStandaloneArticleHtml(article, editorialCss) {
     mainEntityOfPage: canonical,
   });
 
+  const renderBriefDrawerHtml = (brief, attached) => {
+    const itemsHtml = brief.items.map((item) => `<li>${item}</li>`).join('');
+    return `<div class="${attached ? 'bk-blog-brief-dock' : 'bk-blog-brief-standalone'}">
+      <button type="button" class="bk-blog-brief-trigger" id="bk-brief-trigger" aria-expanded="false" aria-controls="bk-brief-panel">
+        <span class="bk-blog-brief-trigger-left">
+          <span class="bk-blog-brief-dot" aria-hidden="true"></span>
+          <span class="bk-blog-brief-label">${escapeHtml(brief.label)}</span>
+          <span class="bk-blog-brief-hint bk-blog-hide-mobile" id="bk-brief-hint">${brief.items.length} key takeaways</span>
+        </span>
+        <span class="bk-blog-brief-chevron" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+      </button>
+      <div class="bk-blog-brief-panel" id="bk-brief-panel" data-open="false">
+        <div class="bk-blog-brief-inner">
+          <ul class="bk-blog-brief-list">${itemsHtml}</ul>
+        </div>
+      </div>
+    </div>`;
+  };
+
   const heroBlock = article.heroImage
     ? `<figure class="bk-blog-hero">
-        <div class="bk-blog-hero-frame">
-          <img src="${escapeAttr(article.heroImage)}" alt="${escapeAttr(article.heroAlt || article.title)}" width="1400" height="940" fetchpriority="high" />
+        <div class="bk-blog-hero-card">
+          <div class="bk-blog-hero-media">
+            <img src="${escapeAttr(article.heroImage)}" alt="${escapeAttr(article.heroAlt || article.title)}" width="1400" height="940" fetchpriority="high" />
+          </div>
+          ${article.shortVersion ? renderBriefDrawerHtml(article.shortVersion, true) : ''}
         </div>
-        ${article.heroCaption ? `<figcaption>${escapeHtml(article.heroCaption)}</figcaption>` : ''}
       </figure>`
-    : '';
+    : article.shortVersion
+      ? renderBriefDrawerHtml(article.shortVersion, false)
+      : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -349,7 +373,7 @@ function buildStandaloneArticleHtml(article, editorialCss) {
       ${editorialCss}
     </style>
   </head>
-  <body class="bk-blog-surface" data-blog-theme="dark">
+  <body class="bk-blog-surface">
     <header class="bk-blog-topbar">
       <div class="bk-blog-topbar-inner">
         <a class="bk-blog-back" href="/?space=fragments">
@@ -357,9 +381,6 @@ function buildStandaloneArticleHtml(article, editorialCss) {
           <span>Back to Fragments</span>
         </a>
         <div class="bk-blog-controls">
-          <button type="button" class="bk-blog-pill-btn" id="bk-theme-toggle" aria-label="Toggle reading theme">
-            Paper Mode
-          </button>
           <button type="button" class="bk-blog-pill-btn" id="bk-copy-link">
             Share
           </button>
@@ -398,24 +419,19 @@ function buildStandaloneArticleHtml(article, editorialCss) {
 
     <script>
       (() => {
-        const body = document.body;
-        const themeBtn = document.getElementById('bk-theme-toggle');
         const copyBtn = document.getElementById('bk-copy-link');
         const progress = document.getElementById('bk-progress-bar');
+        const briefTrigger = document.getElementById('bk-brief-trigger');
+        const briefPanel = document.getElementById('bk-brief-panel');
+        const briefHint = document.getElementById('bk-brief-hint');
+        const defaultHint = briefHint?.textContent || '';
 
-        const applyTheme = (mode) => {
-          body.setAttribute('data-blog-theme', mode);
-          if (themeBtn) themeBtn.textContent = mode === 'paper' ? 'Obsidian Mode' : 'Paper Mode';
-        };
-        try {
-          const saved = localStorage.getItem('bk-blog-theme');
-          if (saved === 'paper' || saved === 'dark') applyTheme(saved);
-        } catch {}
-
-        themeBtn?.addEventListener('click', () => {
-          const next = body.getAttribute('data-blog-theme') === 'paper' ? 'dark' : 'paper';
-          applyTheme(next);
-          try { localStorage.setItem('bk-blog-theme', next); } catch {}
+        briefTrigger?.addEventListener('click', () => {
+          const isOpen = briefPanel?.getAttribute('data-open') === 'true';
+          const next = !isOpen;
+          briefPanel?.setAttribute('data-open', next ? 'true' : 'false');
+          briefTrigger.setAttribute('aria-expanded', next ? 'true' : 'false');
+          if (briefHint) briefHint.textContent = next ? 'Hide summary' : defaultHint;
         });
 
         copyBtn?.addEventListener('click', async () => {
@@ -483,7 +499,7 @@ function buildBlogArchiveIndexHtml(articles, editorialCss) {
       ${editorialCss}
     </style>
   </head>
-  <body class="bk-blog-surface" data-blog-theme="dark">
+  <body class="bk-blog-surface">
     <header class="bk-blog-topbar">
       <div class="bk-blog-topbar-inner">
         <a class="bk-blog-back" href="/?space=fragments">
@@ -495,7 +511,7 @@ function buildBlogArchiveIndexHtml(articles, editorialCss) {
     </header>
     <main class="bk-blog-shell" style="max-width:860px;">
       <header class="bk-blog-header" style="margin-bottom:2.2rem;">
-        <h1 class="bk-blog-title">Dispatches</h1>
+        <h1 class="bk-blog-title">Articles</h1>
         <p class="bk-blog-dek">Notes on pattern recognition, AI, leadership, and creative velocity.</p>
       </header>
       <div style="display:grid;gap:1.5rem;">
@@ -532,7 +548,7 @@ function main() {
       throw new Error(`Missing required "title" in frontmatter of ${file}`);
     }
 
-    const html = renderMarkdownToEditorialHtml(body);
+    const { html, shortVersion } = renderMarkdownToEditorialHtml(body);
     const readTime = meta.readTime || estimateReadTime(body);
     const href = `/blogs/${slug}/`;
 
@@ -545,13 +561,13 @@ function main() {
       date: meta.date || '',
       isoDate: meta.isoDate || '2026-01-01',
       location: meta.location || 'Backlands',
-      format: meta.format || 'Blog',
+      format: meta.format || 'Article',
       author: meta.author || 'James Rice',
       readTime,
       href,
       heroImage: meta.heroImage || '',
       heroAlt: meta.heroAlt || meta.title,
-      heroCaption: meta.heroCaption || '',
+      shortVersion,
       tags: Array.isArray(meta.tags) ? meta.tags : [],
       html,
     };
@@ -571,7 +587,7 @@ function main() {
   articles.sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || ''));
 
   // 1. Write lightweight index to src/data/blogs.json (keeps main app bundle tiny even at 100+ essays)
-  const indexEntries = articles.map(({ html: _html, ...metaOnly }) => metaOnly);
+  const indexEntries = articles.map(({ html: _html, shortVersion: _sv, ...metaOnly }) => metaOnly);
   fs.writeFileSync(DATA_OUT, JSON.stringify(indexEntries, null, 2) + '\n', 'utf8');
 
   // 2. Write per-article JSON payloads to public/assets/data/blogs/<slug>.json for instant lazy in-app reader

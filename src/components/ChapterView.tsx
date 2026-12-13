@@ -364,8 +364,8 @@ export function ChapterView({
             {(
               [
                 ['all', 'All'],
-                ['blog', `Blog (${BLOG_FRAGMENTS.length})`],
-                ['decks', 'Decks'],
+                ['blog', `Articles (${BLOG_FRAGMENTS.length})`],
+                ['decks', 'Workshops'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -403,48 +403,35 @@ export function ChapterView({
                     type="button"
                     onClick={() => onOpenBlog(item)}
                     aria-expanded={isBlogOpen}
-                    className={`group w-full text-left border-0 py-2.5 sm:py-3 px-1.5 flex items-start sm:items-center justify-between gap-3 sm:gap-5 text-inherit transition-colors cursor-pointer ${
+                    className={`group w-full text-left border-0 py-2 sm:py-3 px-1.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-6 text-inherit transition-colors cursor-pointer ${
                       isBlogOpen ? 'bg-[var(--accent-soft)]' : 'bg-transparent hover:bg-white/4'
                     }`}
                   >
-                    <div className="flex items-start gap-3 min-w-0">
-                      {item.heroImage && (
-                        <span className="hidden sm:block shrink-0 w-12 h-9 mt-0.5 rounded-md overflow-hidden border border-white/14 bg-black/50">
-                          <img
-                            src={item.heroImage}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] leading-[1.28] transition-colors ${
+                            isBlogOpen
+                              ? 'text-[var(--accent)]'
+                              : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
+                          }`}
+                        >
+                          {item.title}
                         </span>
-                      )}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] leading-[1.28] transition-colors ${
-                              isBlogOpen
-                                ? 'text-[var(--accent)]'
-                                : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
-                            }`}
-                          >
-                            {item.title}
-                          </span>
-                          <BookOpen
-                            className={`w-3.5 h-3.5 shrink-0 transition-colors ${
-                              isBlogOpen
-                                ? 'text-[var(--accent)]'
-                                : 'text-[var(--accent)]/80 group-hover:text-[var(--accent)]'
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch] line-clamp-2">
-                          {item.topic}
-                        </p>
+                        <BookOpen
+                          className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                            isBlogOpen
+                              ? 'text-[var(--accent)]'
+                              : 'text-[var(--accent)]/80 group-hover:text-[var(--accent)]'
+                          }`}
+                          aria-hidden="true"
+                        />
                       </div>
+                      <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch] line-clamp-2">
+                        {item.topic}
+                      </p>
                     </div>
-                    <div className="flex flex-col items-end gap-0.5 shrink-0 text-[11px] text-[var(--dim)]">
+                    <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0.5 shrink-0 text-[11px] text-[var(--dim)]">
                       <span className="font-semibold text-[var(--accent)]">
                         {item.readTime ?? item.format}
                       </span>

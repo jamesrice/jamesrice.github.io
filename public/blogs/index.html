@@ -13,25 +13,27 @@
       *, *::before, *::after { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; min-height: 100%; }
       /* ==========================================================================
-   BACKLANDS EDITORIAL MAGAZINE READER — Shared Stylesheet
-   Used both by the in-app BlogReaderModal overlay AND standalone
-   /blogs/<slug>/index.html pages so every device gets identical magazine craft.
+   BACKLANDS EDITORIAL MAGAZINE READER — Archival Paper Stylesheet
+   Shared by both the in-app BlogReaderModal overlay AND standalone
+   /blogs/<slug>/index.html pages. Unified 1rem rounded editorial geometry.
    ========================================================================== */
 
 .bk-blog-surface {
-  --blog-bg: #080b09;
-  --blog-elevated: rgba(18, 24, 20, 0.86);
-  --blog-card: rgba(255, 255, 255, 0.032);
-  --blog-ink: #eef2ec;
-  --blog-body: #d5dcd3;
-  --blog-muted: #98a69a;
-  --blog-dim: #6f7d72;
-  --blog-accent: #aaf714;
-  --blog-accent-ink: #070a08;
-  --blog-gold: #d4a259;
-  --blog-hairline: rgba(241, 245, 240, 0.11);
-  --blog-hairline-strong: rgba(241, 245, 240, 0.2);
-  --blog-quote-bg: linear-gradient(135deg, rgba(170, 247, 20, 0.05), rgba(212, 162, 89, 0.04));
+  --blog-bg: #f6f2ea;
+  --blog-elevated: rgba(246, 242, 234, 0.92);
+  --blog-card: rgba(20, 26, 22, 0.038);
+  --blog-card-hover: rgba(20, 26, 22, 0.068);
+  --blog-ink: #141916;
+  --blog-body: #252d27;
+  --blog-muted: #4b574d;
+  --blog-dim: #4f5c51;
+  --blog-accent: #316900;
+  --blog-accent-ink: #f6f2ea;
+  --blog-gold: #9a691c;
+  --blog-hairline: rgba(20, 25, 22, 0.12);
+  --blog-hairline-strong: rgba(20, 25, 22, 0.2);
+  --blog-quote-bg: linear-gradient(135deg, rgba(49, 105, 0, 0.055), rgba(154, 105, 28, 0.065));
+  --blog-radius: 1rem;
   --blog-font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --blog-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
@@ -40,23 +42,6 @@
   font-family: var(--blog-font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 240ms ease, color 240ms ease;
-}
-
-.bk-blog-surface[data-blog-theme='paper'] {
-  --blog-bg: #f6f2ea;
-  --blog-elevated: rgba(246, 242, 234, 0.92);
-  --blog-card: rgba(20, 26, 22, 0.036);
-  --blog-ink: #141916;
-  --blog-body: #252d27;
-  --blog-muted: #546056;
-  --blog-dim: #707c72;
-  --blog-accent: #316900;
-  --blog-accent-ink: #f6f2ea;
-  --blog-gold: #9a691c;
-  --blog-hairline: rgba(20, 25, 22, 0.12);
-  --blog-hairline-strong: rgba(20, 25, 22, 0.22);
-  --blog-quote-bg: linear-gradient(135deg, rgba(49, 105, 0, 0.05), rgba(154, 105, 28, 0.06));
 }
 
 /* Sticky minimal magazine topbar */
@@ -102,9 +87,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
   color: var(--blog-ink);
   text-decoration: none;
@@ -130,7 +115,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.38rem 0.78rem;
+  padding: 0.4rem 0.82rem;
   border-radius: 999px;
   border: 1px solid var(--blog-hairline-strong);
   background: var(--blog-card);
@@ -167,28 +152,6 @@
   margin: 0 auto;
 }
 
-.bk-blog-kicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem 0.9rem;
-  font-family: var(--blog-font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--blog-gold);
-  margin-bottom: 1.15rem;
-}
-
-.bk-blog-kicker-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--blog-accent);
-  display: inline-block;
-}
-
 .bk-blog-title {
   margin: 0;
   font-size: clamp(2rem, 1.3rem + 3vw, 3.7rem);
@@ -219,7 +182,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.25rem;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   color: var(--blog-muted);
 }
 
@@ -235,26 +198,26 @@
   color: var(--blog-dim);
 }
 
-/* Wide Editorial Hero Frame (breaks wider than prose column) */
+/* Unified Rounded Hero Card + Attached Clickable "Short Version" Base Drawer */
 .bk-blog-hero {
-  margin: clamp(1.8rem, 4vw, 2.9rem) auto clamp(2.1rem, 4.5vw, 3.2rem);
+  margin: clamp(1.8rem, 4vw, 2.9rem) auto clamp(2.2rem, 4.5vw, 3.2rem);
   max-width: 960px;
 }
 
-.bk-blog-hero-frame {
-  position: relative;
-  border-radius: clamp(0.75rem, 1.4vw, 1.25rem);
+.bk-blog-hero-card {
+  border-radius: var(--blog-radius);
   overflow: hidden;
   border: 1px solid var(--blog-hairline);
-  background: #0d100e;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
+  background: var(--blog-card);
+  box-shadow: 0 22px 54px rgba(20, 25, 22, 0.11);
 }
 
-.bk-blog-surface[data-blog-theme='paper'] .bk-blog-hero-frame {
-  box-shadow: 0 22px 54px rgba(20, 25, 22, 0.14);
+.bk-blog-hero-media {
+  background: #141916;
+  overflow: hidden;
 }
 
-.bk-blog-hero-frame img {
+.bk-blog-hero-media img {
   display: block;
   width: 100%;
   height: auto;
@@ -262,17 +225,139 @@
   object-fit: cover;
 }
 
-.bk-blog-hero figcaption {
-  margin-top: 0.75rem;
-  font-family: var(--blog-font-mono);
-  font-size: 0.78rem;
-  line-height: 1.5;
-  letter-spacing: 0.02em;
-  color: var(--blog-dim);
-  text-align: right;
+/* Attached Clickable Base of the Hero Image */
+.bk-blog-brief-dock {
+  border-top: 1px solid var(--blog-hairline);
+  background: #efeae0;
 }
 
-/* Focused 65ch Magazine Reading Column */
+.bk-blog-brief-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem clamp(1.1rem, 2.8vw, 1.65rem);
+  background: transparent;
+  border: 0;
+  color: var(--blog-ink);
+  font-family: var(--blog-font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+
+.bk-blog-brief-trigger:hover {
+  background: var(--blog-card-hover);
+}
+
+.bk-blog-brief-trigger-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.bk-blog-brief-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--blog-accent);
+  flex-shrink: 0;
+}
+
+.bk-blog-brief-label {
+  font-family: var(--blog-font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--blog-accent);
+}
+
+.bk-blog-brief-hint {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--blog-muted);
+}
+
+.bk-blog-brief-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--blog-hairline-strong);
+  color: var(--blog-ink);
+  flex-shrink: 0;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, color 180ms ease;
+}
+
+.bk-blog-brief-trigger:hover .bk-blog-brief-chevron {
+  border-color: var(--blog-accent);
+  color: var(--blog-accent);
+}
+
+.bk-blog-brief-trigger[aria-expanded='true'] .bk-blog-brief-chevron {
+  transform: rotate(180deg);
+}
+
+/* Smooth height expansion pushing page content downward cleanly */
+.bk-blog-brief-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bk-blog-brief-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.bk-blog-brief-inner {
+  overflow: hidden;
+}
+
+.bk-blog-brief-list {
+  margin: 0;
+  padding: 0.25rem clamp(1.1rem, 2.8vw, 1.65rem) 1.45rem;
+  list-style: none;
+  display: grid;
+  gap: 0.78rem;
+  border-top: 1px solid var(--blog-hairline);
+  padding-top: 1.15rem;
+}
+
+.bk-blog-brief-list li {
+  position: relative;
+  padding-left: 1.25rem;
+  font-size: clamp(0.95rem, 0.92rem + 0.16vw, 1.03rem);
+  line-height: 1.58;
+  color: var(--blog-ink);
+}
+
+.bk-blog-brief-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--blog-gold);
+}
+
+/* Standalone fallback if an article has a Short Version without a hero image */
+.bk-blog-brief-standalone {
+  margin: 0 auto 2.5rem;
+  max-width: 68ch;
+  border-radius: var(--blog-radius);
+  overflow: hidden;
+  border: 1px solid var(--blog-hairline);
+  background: #efeae0;
+}
+
+/* Focused 68ch Magazine Reading Column */
 .bk-blog-prose {
   max-width: 68ch;
   margin: 0 auto;
@@ -286,7 +371,7 @@
   text-wrap: pretty;
 }
 
-/* Crisp editorial lead-in on the opening narrative paragraph (never collides with short punchy openers) */
+/* Crisp editorial lead-in on opening narrative paragraph */
 .bk-blog-prose p.bk-blog-lead {
   font-size: clamp(1.16rem, 1.08rem + 0.35vw, 1.34rem);
   line-height: 1.56;
@@ -310,7 +395,7 @@
 .bk-blog-prose h3 {
   margin: 2rem 0 0.75rem;
   font-family: var(--blog-font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -340,57 +425,11 @@
   margin: 3rem 0 2.2rem;
 }
 
-/* Executive Brief ("Short version") — classic magazine ruled inset (top accent rule + bottom hairline, zero side-tab bar) */
-.bk-blog-brief {
-  margin: 0 0 2.6rem;
-  padding: clamp(1.3rem, 2.8vw, 1.75rem) clamp(1.15rem, 2.6vw, 1.65rem);
-  background: var(--blog-card);
-  border-top: 2px solid var(--blog-accent);
-  border-bottom: 1px solid var(--blog-hairline-strong);
-}
-
-.bk-blog-brief-label {
-  font-family: var(--blog-font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--blog-accent);
-  margin: 0 0 0.95rem;
-}
-
-.bk-blog-brief ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 0.78rem;
-}
-
-.bk-blog-brief li {
-  position: relative;
-  padding-left: 1.25rem;
-  font-size: clamp(0.95rem, 0.92rem + 0.16vw, 1.03rem);
-  line-height: 1.58;
-  color: var(--blog-ink);
-}
-
-.bk-blog-brief li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.62em;
-  width: 6px;
-  height: 6px;
-  border-radius: 2px;
-  background: var(--blog-gold);
-}
-
-/* Oversized Magazine Stat Callout Band */
+/* Oversized Magazine Stat Callout Band (consistent 1rem radius) */
 .bk-blog-stat {
   margin: 2.3rem clamp(-1.75rem, -2vw, 0rem);
   padding: clamp(1.35rem, 3vw, 1.9rem) clamp(1.25rem, 3vw, 2rem);
-  border-radius: 1rem;
+  border-radius: var(--blog-radius);
   background: var(--blog-quote-bg);
   border: 1px solid var(--blog-hairline);
   display: grid;
@@ -435,12 +474,12 @@
   }
 }
 
-/* Dramatic Editorial Pull Quote */
+/* Dramatic Editorial Pull Quote (consistent 1rem radius — zero hard corners) */
 .bk-blog-quote {
   margin: 2.5rem clamp(-1.5rem, -1.8vw, 0rem);
-  padding: 1.65rem clamp(1.2rem, 3vw, 2rem);
-  border-top: 1px solid var(--blog-gold);
-  border-bottom: 1px solid var(--blog-hairline-strong);
+  padding: 1.65rem clamp(1.25rem, 3vw, 2rem);
+  border-radius: var(--blog-radius);
+  border: 1px solid var(--blog-hairline);
   background: var(--blog-quote-bg);
 }
 
@@ -517,7 +556,7 @@
 }
 
 .bk-blog-sources li {
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   line-height: 1.6;
   color: var(--blog-muted);
   padding-left: 1rem;
@@ -555,7 +594,7 @@
 
     </style>
   </head>
-  <body class="bk-blog-surface" data-blog-theme="dark">
+  <body class="bk-blog-surface">
     <header class="bk-blog-topbar">
       <div class="bk-blog-topbar-inner">
         <a class="bk-blog-back" href="/?space=fragments">
@@ -567,7 +606,7 @@
     </header>
     <main class="bk-blog-shell" style="max-width:860px;">
       <header class="bk-blog-header" style="margin-bottom:2.2rem;">
-        <h1 class="bk-blog-title">Dispatches</h1>
+        <h1 class="bk-blog-title">Articles</h1>
         <p class="bk-blog-dek">Notes on pattern recognition, AI, leadership, and creative velocity.</p>
       </header>
       <div style="display:grid;gap:1.5rem;">
