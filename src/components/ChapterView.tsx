@@ -492,25 +492,23 @@ export function ChapterView({
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] leading-[1.28] transition-colors ${
-                            isBlogOpen
-                              ? 'text-[var(--accent)]'
-                              : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
-                          }`}
-                        >
-                          {item.title}
-                        </span>
+                      <span
+                        className={`block text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] leading-[1.28] transition-colors ${
+                          isBlogOpen
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
+                        }`}
+                      >
+                        {item.title}
                         <BookOpen
-                          className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                          className={`inline-block align-[-0.14em] ml-1.5 w-3.5 h-3.5 transition-colors ${
                             isBlogOpen
                               ? 'text-[var(--accent)]'
                               : 'text-[var(--accent)]/80 group-hover:text-[var(--accent)]'
                           }`}
                           aria-hidden="true"
                         />
-                      </div>
+                      </span>
                       <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch] line-clamp-2">
                         {item.topic}
                       </p>
@@ -540,25 +538,23 @@ export function ChapterView({
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] transition-colors ${
-                            isPdfOpen
-                              ? 'text-[var(--accent)]'
-                              : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
-                          }`}
-                        >
-                          {item.title}
-                        </span>
+                      <span
+                        className={`block text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] leading-[1.28] transition-colors ${
+                          isPdfOpen
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--ink)] group-hover:text-[var(--accent)]'
+                        }`}
+                      >
+                        {item.title}
                         <FileText
-                          className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                          className={`inline-block align-[-0.14em] ml-1.5 w-3.5 h-3.5 transition-colors ${
                             isPdfOpen
                               ? 'text-[var(--accent)]'
                               : 'text-[var(--dim)] group-hover:text-[var(--accent)]'
                           }`}
                           aria-hidden="true"
                         />
-                      </div>
+                      </span>
                       <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch]">
                         {item.topic}
                       </p>
@@ -583,15 +579,13 @@ export function ChapterView({
                   className="group w-full text-left py-2 sm:py-3 px-1.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-6 text-inherit no-underline hover:bg-white/4 transition-colors"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
-                        {item.title}
-                      </span>
+                    <span className="block text-[0.9rem] sm:text-[0.98rem] font-bold tracking-[-0.015em] leading-[1.28] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                      {item.title}
                       <ArrowUpRight
-                        className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--dim)] group-hover:text-[var(--accent)] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        className="inline-block align-[-0.14em] ml-1.5 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--dim)] group-hover:text-[var(--accent)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                         aria-hidden="true"
                       />
-                    </div>
+                    </span>
                     <p className="mt-0.5 mb-0 hidden sm:block text-[0.83rem] leading-[1.42] text-[var(--muted)] max-w-[42ch]">
                       {item.topic}
                     </p>

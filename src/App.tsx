@@ -28,6 +28,12 @@ const LazyBlogReaderModal = lazy(() =>
   import('./components/BlogReaderModal').then((m) => ({ default: m.BlogReaderModal }))
 );
 
+function pushDataLayerEvent(payload: Record<string, unknown>) {
+  const w = window as Window & { dataLayer?: Array<Record<string, unknown>> };
+  w.dataLayer = w.dataLayer || [];
+  w.dataLayer.push(payload);
+}
+
 function getInitialChapterIndex(): number {
   const params = new URLSearchParams(window.location.search);
   const rawSpace = params.get('space')?.toLowerCase();
@@ -101,6 +107,14 @@ export function App() {
     }
     stageCtrlRef.current?.setChapter(wrapped);
     audioRef.current?.chimeChapter(wrapped);
+    const nextChapter = CHAPTERS[wrapped];
+    if (nextChapter) {
+      pushDataLayerEvent({
+        event: 'space_view',
+        space_id: nextChapter.id,
+        space_title: nextChapter.navLabel,
+      });
+    }
   }, []);
 
   // Lazily stream & initialize WebGPU + Three.js r187 + TSL + 3DGS stage behind the instant HologramPreviewProxy
@@ -363,7 +377,7 @@ export function App() {
               className="w-2 h-2 rounded-full bg-[var(--accent)] transition-transform group-hover:scale-125 shrink-0"
               aria-hidden="true"
             />
-            <span className="text-[11.5px] sm:text-[13px] font-extrabold tracking-[0.18em] sm:tracking-[0.2em] text-[var(--ink)] uppercase truncate">
+            <span className="text-[10.5px] min-[360px]:text-[11.5px] sm:text-[13px] font-extrabold tracking-[0.12em] min-[360px]:tracking-[0.16em] sm:tracking-[0.2em] text-[var(--ink)] uppercase truncate">
               JAMES RICE - BACKLANDS
             </span>
           </button>
@@ -448,6 +462,11 @@ export function App() {
                   onOpenBlog={(fragment) => {
                     setActivePdf(null);
                     setActiveBlog(fragment);
+                    pushDataLayerEvent({
+                      event: 'article_view',
+                      article_slug: fragment.blogSlug ?? fragment.id,
+                      article_title: fragment.title,
+                    });
                   }}
                   onTriggerImageUpload={() => fileInputRef.current?.click()}
                   onSculptPhotoUrl={(url, title) => void handleSculptPhotoUrl(url, title)}

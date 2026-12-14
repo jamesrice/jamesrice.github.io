@@ -20,8 +20,20 @@ const CONTENT_DIR = path.join(ROOT, 'content', 'blogs');
 const DATA_OUT = path.join(ROOT, 'src', 'data', 'blogs.json');
 const PUBLIC_BLOG_DATA_DIR = path.join(ROOT, 'public', 'assets', 'data', 'blogs');
 const PUBLIC_BLOGS_DIR = path.join(ROOT, 'public', 'blogs');
+const SITEMAP_OUT = path.join(ROOT, 'public', 'sitemap.xml');
 const CSS_PATH = path.join(ROOT, 'src', 'styles', 'blogEditorial.css');
 const SITE_ORIGIN = 'https://backlands.com';
+const GTM_ID = 'GTM-PMCW5NGW';
+const GTM_HEAD_SNIPPET = `<!-- Google Tag Manager -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+      function gtag() { window.dataLayer.push(arguments); }
+      gtag('js', new Date());
+    </script>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=${GTM_ID}"></script>
+    <!-- End Google Tag Manager -->`;
+const GTM_BODY_NOSCRIPT = `<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${GTM_ID}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>`;
 
 function escapeHtml(str) {
   return String(str)
@@ -349,12 +361,14 @@ function buildStandaloneArticleHtml(article, editorialCss, prevArticle, nextArti
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    ${GTM_HEAD_SNIPPET}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${escapeHtml(article.title)} — James Rice · BACKLANDS</title>
     <meta name="description" content="${escapeAttr(article.subtitle || article.topic)}" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="canonical" href="${escapeAttr(canonical)}" />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="BACKLANDS — James Rice" />
@@ -377,6 +391,7 @@ function buildStandaloneArticleHtml(article, editorialCss, prevArticle, nextArti
     </style>
   </head>
   <body class="bk-blog-surface">
+    ${GTM_BODY_NOSCRIPT}
     <header class="bk-blog-topbar">
       <div class="bk-blog-topbar-inner">
         <a class="bk-blog-back" href="/?space=fragments">
@@ -514,12 +529,14 @@ function buildBlogArchiveIndexHtml(articles, editorialCss) {
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    ${GTM_HEAD_SNIPPET}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dispatches — James Rice · BACKLANDS</title>
     <meta name="description" content="Essays and dispatches from James Rice on creative velocity, AI, leadership, and brand." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="canonical" href="${SITE_ORIGIN}/blogs/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="BACKLANDS — James Rice" />
@@ -544,6 +561,7 @@ function buildBlogArchiveIndexHtml(articles, editorialCss) {
     </style>
   </head>
   <body class="bk-blog-surface">
+    ${GTM_BODY_NOSCRIPT}
     <header class="bk-blog-topbar">
       <div class="bk-blog-topbar-inner">
         <a class="bk-blog-back" href="/?space=fragments">
@@ -658,8 +676,34 @@ function main() {
     'utf8'
   );
 
+  // 4. Write sitemap.xml covering main site, blog archive, and every article
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const sitemapUrls = [
+    { loc: `${SITE_ORIGIN}/`, lastmod: todayIso, priority: '1.0' },
+    { loc: `${SITE_ORIGIN}/blogs/`, lastmod: articles[0]?.isoDate || todayIso, priority: '0.85' },
+    ...articles.map((a) => ({
+      loc: `${SITE_ORIGIN}${a.href}`,
+      lastmod: a.isoDate || todayIso,
+      priority: '0.8',
+    })),
+  ];
+  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${sitemapUrls
+  .map(
+    (u) => `  <url>
+    <loc>${escapeHtml(u.loc)}</loc>
+    <lastmod>${escapeHtml(u.lastmod)}</lastmod>
+    <priority>${u.priority}</priority>
+  </url>`
+  )
+  .join('\n')}
+</urlset>
+`;
+  fs.writeFileSync(SITEMAP_OUT, sitemapXml, 'utf8');
+
   console.log(
-    `Built ${articles.length} blog article(s) -> src/data/blogs.json, public/assets/data/blogs/, & public/blogs/`
+    `Built ${articles.length} blog article(s) -> src/data/blogs.json, public/assets/data/blogs/, public/blogs/, & public/sitemap.xml`
   );
 }
 

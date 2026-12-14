@@ -337,7 +337,7 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
       ref={navRef}
       data-ui-interactive="true"
       aria-label="Living CV chapters"
-      className="relative pointer-events-auto inline-flex items-center gap-0.5 sm:gap-2 max-w-full"
+      className="relative pointer-events-auto inline-flex items-center gap-0 min-[390px]:gap-0.5 sm:gap-2 max-w-full"
     >
       {/* Cortisol Arc-String Reverberation Echo Canvas (active ONLY during section shift, cleared at rest) */}
       <canvas
@@ -376,7 +376,7 @@ export function LiquidNavDock({ chapters, activeIndex, onSelect }: LiquidNavDock
             data-label={ch.navLabel}
             onClick={() => onSelect(idx)}
             aria-current={active ? 'page' : undefined}
-            className={`relative z-10 inline-flex flex-col items-center justify-center px-2.5 sm:px-4 py-1.5 sm:py-2 bg-transparent border-0 text-[11px] sm:text-[13.5px] tracking-[0.01em] whitespace-nowrap cursor-pointer shrink-0 transition-colors duration-200 after:content-[attr(data-label)] after:h-0 after:invisible after:overflow-hidden after:font-extrabold after:pointer-events-none after:select-none ${
+            className={`relative z-10 inline-flex flex-col items-center justify-center px-[6px] min-[360px]:px-2 sm:px-4 py-1.5 sm:py-2 bg-transparent border-0 text-[10px] min-[360px]:text-[11px] sm:text-[13.5px] tracking-[0.01em] whitespace-nowrap cursor-pointer shrink-0 transition-colors duration-200 after:content-[attr(data-label)] after:h-0 after:invisible after:overflow-hidden after:font-extrabold after:pointer-events-none after:select-none ${
               active
                 ? 'text-[var(--accent-ink)] font-extrabold'
                 : 'text-[#cfd9d1] hover:text-[var(--ink)] font-semibold [text-shadow:0_1px_12px_rgba(0,0,0,0.9)]'
