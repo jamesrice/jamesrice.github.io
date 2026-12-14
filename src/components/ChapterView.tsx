@@ -196,8 +196,11 @@ export function ChapterView({
   if (chapter === 'identity') {
     return (
       <div key="identity" className="max-w-[560px]">
-        <h1 className={`${SECTION_HEADLINE_CLASS} drop-shadow-[0_6px_28px_rgba(0,0,0,0.65)]`}>
-          James Rice
+        <h1
+          aria-label="James Rice"
+          className={`${SECTION_HEADLINE_CLASS} whitespace-nowrap drop-shadow-[0_6px_28px_rgba(0,0,0,0.65)]`}
+        >
+          J Λ M Ξ S R I C Ξ °
         </h1>
 
         <p className="mt-4 sm:mt-5 mb-0 text-[clamp(1rem,1.3vw,1.16rem)] font-medium leading-[1.56] text-[var(--ink)]/92 max-w-[46ch] [text-wrap:pretty] drop-shadow-[0_2px_14px_rgba(0,0,0,0.75)]">
