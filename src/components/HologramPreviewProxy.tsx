@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChapterId } from '../data/cv';
+import type { WorldBuildProgress } from '../engine/asyncBuild';
 
 interface HologramPreviewProxyProps {
   chapter: ChapterId;
   visible: boolean;
   inspectMode: boolean;
+  progress?: WorldBuildProgress;
 }
 
 interface Vec3Node {
@@ -628,14 +630,17 @@ export function HologramPreviewProxy({
   chapter,
   visible,
   inspectMode,
+  progress,
 }: HologramPreviewProxyProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const visibleRef = useRef(visible);
   const inspectRef = useRef(inspectMode);
+  const progressRef = useRef<WorldBuildProgress | undefined>(progress);
   const [mounted, setMounted] = useState(visible);
 
   visibleRef.current = visible;
   inspectRef.current = inspectMode;
+  progressRef.current = progress;
 
   useEffect(() => {
     if (visible) {
@@ -992,6 +997,41 @@ export function HologramPreviewProxy({
       ctx.globalAlpha = opacity * (0.16 + glitchBurst * 0.18) * Math.sin(scanPhase * Math.PI);
       ctx.fillStyle = scanGrad;
       ctx.fillRect(stageX - scanW * 0.5, scanY, scanW, 1.5);
+
+      // 7. Live synthesis counter right beneath the holographic wireframe so visitors always see active progress
+      const prog = progressRef.current;
+      if (prog && isVisible) {
+        ctx.globalCompositeOperation = 'source-over';
+        const pct = Math.max(0, Math.min(100, Math.round(prog.percent)));
+        const countStr =
+          prog.phase === 'shaders'
+            ? `${String(pct).padStart(2, '0')}%  ·  COMPILING`
+            : prog.total > 100
+              ? `${String(pct).padStart(2, '0')}%  ·  ${prog.current.toLocaleString()} / ${prog.total.toLocaleString()}`
+              : `${String(pct).padStart(2, '0')}%  ·  INITIALIZING`;
+
+        const pillY = Math.min(h - 92, stageY + unitScale * 1.38);
+        const barW = 148;
+        const barX = stageX - barW * 0.5;
+
+        // Hairline progress track
+        ctx.globalAlpha = opacity * 0.24;
+        ctx.fillStyle = '#f1f5f0';
+        ctx.fillRect(barX, pillY, barW, 2);
+
+        // Bio-Neon Chartreuse live fill
+        ctx.globalAlpha = opacity * 0.92;
+        ctx.fillStyle = '#aaf714';
+        ctx.fillRect(barX, pillY, (barW * pct) / 100, 2);
+
+        // Tabular monospace live counter label
+        ctx.font = "500 10.5px 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace";
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#d6e2d9';
+        ctx.globalAlpha = opacity * 0.85;
+        ctx.fillText(countStr, stageX, pillY + 8);
+      }
 
       ctx.restore();
     };

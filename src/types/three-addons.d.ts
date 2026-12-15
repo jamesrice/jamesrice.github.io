@@ -15,3 +15,15 @@ declare module 'three/addons/tsl/display/BloomNode.js' {
     threshold?: number
   ): BloomPassNode;
 }
+
+declare module 'three/addons/tsl/display/DepthOfFieldNode.js' {
+  import type * as THREE from 'three/webgpu';
+
+  export function dof(
+    inputNode: unknown,
+    viewZNode: unknown,
+    focusDistance?: unknown,
+    focalLength?: unknown,
+    bokehScale?: unknown
+  ): THREE.Node<'vec4'>;
+}

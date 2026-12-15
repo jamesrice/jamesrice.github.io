@@ -38,6 +38,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { createSliceYielder, yieldToMain, type WorldBuildProgressCallback } from './asyncBuild';
 import { curlFlow } from './tslCore';
 
 export interface BioSculptureSoundHooks {
@@ -50,6 +51,7 @@ export interface BioSculptureHandle {
   root: THREE.Group;
   elementCount: number;
   disposables: Array<{ dispose: () => void }>;
+  setQuality?: (overclock: boolean) => void;
   tryGrabBubble: (worldRay: THREE.Ray) => boolean;
   releaseBubble: () => void;
   triggerClick: (worldRay: THREE.Ray) => void;
@@ -709,18 +711,23 @@ interface LollipopOrbState {
  *   6. Liquid-chrome mercury spikes, splash claws & micro-beads with subtle ferrofluid attraction
  *   7. Drifting 3D dandelion pappus parachutes & bioluminescent spores (low-cortisol dipole wake physics)
  */
-export function createBioSculptureWorld(
+export async function createBioSculptureWorld(
   isMobile: boolean,
   isWebGPU: boolean,
-  soundHooks?: BioSculptureSoundHooks
-): BioSculptureHandle {
+  soundHooks?: BioSculptureSoundHooks,
+  onProgress?: WorldBuildProgressCallback,
+  isCancelled?: () => boolean
+): Promise<BioSculptureHandle> {
   const root = new THREE.Group();
   const disposables: Array<{ dispose: () => void }> = [];
   const rng = makeRng(0x51a07b29);
+  const maybeYield = createSliceYielder(5);
 
   // Local shared TSL uniforms updated each frame in root's local space
   const uTime = uniform(0);
   const uDt = uniform(0.016);
+  const uOverclock = uniform(0.0);
+  let targetOverclock = 0.0;
   const uPointerCurr = uniform(new THREE.Vector3(10, 10, 10));
   const uPointerPrev = uniform(new THREE.Vector3(10, 10, 10));
   const uPointerVel = uniform(new THREE.Vector3(0, 0, 0));
@@ -950,8 +957,8 @@ export function createBioSculptureWorld(
     disposables.push(geo);
   }
 
-  // Seed 42,000 (desktop) / 16,000 (mobile) ultra-plush 3D moss & velvet fur fronds across all 6 furry cushions
-  const furCount = isMobile ? 16000 : 42000;
+  // Seed 36,000 (desktop) / 14,000 (mobile) max 3D moss & velvet fur fronds (Ghost default renders 42%, Overclock unlocks 100% + bloom resonance!)
+  const furCount = isMobile ? 14000 : 36000;
   const furHomeArr = new Float32Array(furCount * 4); // xyz = root anchor, w = rest height
   const furNormArr = new Float32Array(furCount * 4); // xyz = unit growth normal, w = tint (0..0.48 green, 0.52..1.0 teal)
   const furDataArr = new Float32Array(furCount * 4); // x = width, y = stiffness, z = seed, w = twist
@@ -1005,13 +1012,37 @@ export function createBioSculptureWorld(
     furDataArr[o + 1] = stiffness;
     furDataArr[o + 2] = rng();
     furDataArr[o + 3] = rng() * Math.PI * 2;
+
+    if ((i & 3071) === 3071) {
+      onProgress?.({
+        percent: Math.min(72, Math.round(14 + ((i + 1) / furCount) * 58)),
+        current: i + 1,
+        total: furCount,
+        phase: 'geometry',
+      });
+      await maybeYield();
+      if (isCancelled?.()) {
+        disposables.forEach((d) => d.dispose());
+        return {
+          root,
+          elementCount: 0,
+          disposables: [],
+          tryGrabBubble: () => false,
+          releaseBubble: () => {},
+          triggerClick: () => {},
+          update: () => {},
+        };
+      }
+    }
   }
+  await yieldToMain();
 
   const tuftGeo = buildMossTuftGeometry();
   disposables.push(tuftGeo);
 
   let furComputeNode: THREE.ComputeNode | null = null;
   let furMesh: THREE.Mesh;
+  let fallbackInstGeo: THREE.InstancedBufferGeometry | null = null;
 
   // WebGL2 fallback trail ring uniforms (6 lingering brush points when compute shaders aren't available)
   const fallbackTrails = Array.from({ length: 6 }, () => ({
@@ -1209,23 +1240,29 @@ export function createBioSculptureWorld(
       const tipMask = smoothstep(0.5, 1.0, uv().y);
       const isTeal = smoothstep(0.46, 0.54, vSpeciesTint);
       const sparkle = pow(sin(uTime.mul(3.4).add(vSeed.mul(31.4))).mul(0.5).add(0.5), float(3.2));
+      // Inspect Overclock — Symbiotic Bloom Overdrive: living bio-resonance wave sweeping across moss & teal velvet!
+      const bioWave = pow(sin(positionWorld.y.mul(4.5).sub(uTime.mul(2.4)).add(positionWorld.x.mul(2.2))).mul(0.5).add(0.5), float(4.0));
       const glowCol = mix(vec3(0.45, 0.84, 0.10), vec3(0.16, 0.76, 0.86), isTeal);
-      return glowCol.mul(pow(vActivation, float(1.45))).mul(tipMask).mul(float(0.24).add(sparkle.mul(0.32)));
+      const ocCol = mix(vec3(0.67, 0.97, 0.08), vec3(1.0, 0.34, 0.78), bioWave);
+      const baseGlow = glowCol.mul(pow(vActivation, float(1.45))).mul(tipMask).mul(float(0.24).add(sparkle.mul(0.32)));
+      const ocGlow = ocCol.mul(tipMask).mul(bioWave.mul(0.55).add(sparkle.mul(0.28))).mul(uOverclock);
+      return baseGlow.add(ocGlow);
     })();
 
     furMesh = new THREE.Mesh(tuftGeo, furMat);
-    furMesh.count = furCount;
+    furMesh.count = Math.round(furCount * 0.42); // Ghost default!
     furMesh.frustumCulled = false;
     root.add(furMesh);
     disposables.push(furMat);
   } else {
     // WebGL2 fallback: 6 vertex buffers (<= 8 limit) + 6-point elastic brush trail wake!
     const instGeo = new THREE.InstancedBufferGeometry();
+    fallbackInstGeo = instGeo;
     instGeo.index = tuftGeo.index;
     instGeo.attributes.position = tuftGeo.attributes.position;
     instGeo.attributes.normal = tuftGeo.attributes.normal;
     instGeo.attributes.uv = tuftGeo.attributes.uv;
-    instGeo.instanceCount = furCount;
+    instGeo.instanceCount = Math.round(furCount * 0.42); // Ghost default!
     instGeo.setAttribute('aHome', new THREE.InstancedBufferAttribute(furHomeArr, 4));
     instGeo.setAttribute('aNorm', new THREE.InstancedBufferAttribute(furNormArr, 4));
     instGeo.setAttribute('aData', new THREE.InstancedBufferAttribute(furDataArr, 4));
@@ -2555,12 +2592,24 @@ export function createBioSculptureWorld(
       writeTRS(sporeArr, i, nx, ny, nz, spScl[i] * twinkle);
     }
     sporeMesh.instanceMatrix.needsUpdate = true;
+    uOverclock.value += (targetOverclock - uOverclock.value) * (1 - Math.exp(-safeDt * 4.0));
+  };
+
+  const setQuality = (overclock: boolean) => {
+    targetOverclock = overclock ? 1.0 : 0.0;
+    const targetFur = overclock ? furCount : Math.round(furCount * 0.42);
+    if (isWebGPU) {
+      furMesh.count = targetFur;
+    } else if (fallbackInstGeo) {
+      fallbackInstGeo.instanceCount = targetFur;
+    }
   };
 
   return {
     root,
     elementCount: furCount + pearlCount + pappusCount + sporeCount + heroBubbles.length,
     disposables,
+    setQuality,
     tryGrabBubble,
     releaseBubble,
     triggerClick,

@@ -15,6 +15,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { type WorldBuildProgress, yieldToMain } from './asyncBuild';
 import { type BioSculptureSoundHooks } from './BioSculptureWorld';
 import { createLivingWorlds, type LivingWorldsHandle } from './LivingWorlds';
 import { createBacklandsPostPipeline, type PostPipelineHandle } from './tslCore';
@@ -25,11 +26,15 @@ export interface StageTelemetry {
   splatCount: number;
   customSplatName: string | null;
   worldReady: boolean;
+  buildProgress: WorldBuildProgress;
 }
 
 export interface BacklandsStageController {
   setChapter: (index: number) => void;
+  notifyTextReady: () => void;
   setInspectMode: (inspect: boolean) => void;
+  setOpticsEnabled: (enabled: boolean) => void;
+  setRigMode: (overclock: boolean) => void;
   triggerPulse: () => void;
   loadSplatFile: (file: File) => Promise<number>;
   loadImageFile: (file: File) => Promise<number>;
@@ -345,6 +350,7 @@ function createDramaticGradientStage(camera: THREE.PerspectiveCamera, initialCha
     chapterIndex: number,
     pointerSmooth: THREE.Vector2,
     pointerActive: boolean,
+    cursorLightGate: number,
     isMobile: boolean,
     inspectMode: boolean
   ) => {
@@ -379,7 +385,7 @@ function createDramaticGradientStage(camera: THREE.PerspectiveCamera, initialCha
     const objRadius = inspectMode ? 0.44 : isMobile ? 0.28 : 0.38;
     const offObjectFactor = Math.max(0, Math.min(1, (distToObj - objRadius * 0.72) / (objRadius * 0.62)));
     const smoothOff = offObjectFactor * offObjectFactor * (3 - 2 * offObjectFactor);
-    const targetBgIntensity = pointerActive ? 0.05 + smoothOff * 0.95 : 0.0;
+    const targetBgIntensity = pointerActive ? (0.05 + smoothOff * 0.95) * cursorLightGate : 0.0;
     uCursorBgIntensity.value += (targetBgIntensity - uCursorBgIntensity.value) * (1 - Math.exp(-dt * 5.2));
 
     const targetBoost = inspectMode ? 1.24 : 1.0;
@@ -420,7 +426,9 @@ export async function createBacklandsStage(options: {
 
   await renderer.init();
 
-  const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Ghost mode is site-wide default (1.25x DPR max) for instant load & smooth 60fps;
+  // Overclock (2.0x Retina DPR + max specimen density) is unlocked exclusively inside Inspect Mode!
+  const maxDpr = Math.min(window.devicePixelRatio || 1, 1.25);
   renderer.setPixelRatio(maxDpr);
   renderer.setSize(
     container.clientWidth || window.innerWidth,
@@ -512,10 +520,22 @@ export async function createBacklandsStage(options: {
   let customSplatName: string | null = null;
   let currentChapter = initialChapter;
   let inspectMode = false;
+  let opticsEnabled = true;
+  let overclockRig = false; // Ghost default site-wide!
+  let textReadyForChapter = false;
+  let cursorLightReady = false;
+  let cursorLightGate = 0.0;
   let disposed = false;
   let worldReady = false;
   let warmupFramesRemaining = 0;
   let pendingBuildTimer: number | null = null;
+  let buildGen = 0;
+  let curBuildProgress: WorldBuildProgress = {
+    percent: 4,
+    current: 0,
+    total: 100,
+    phase: 'boot',
+  };
 
   let frames = 0;
   let fpsTimer = 0;
@@ -528,38 +548,137 @@ export async function createBacklandsStage(options: {
       splatCount: countOverride ?? livingWorlds.getElementCount(currentChapter),
       customSplatName,
       worldReady,
+      buildProgress: curBuildProgress,
     });
   };
 
-  const scheduleEnsureChapter = (chapterIdx: number) => {
+  const applyRigDpr = () => {
+    const base = window.devicePixelRatio || 1;
+    const effectiveOverclock = inspectMode && overclockRig;
+    const targetDpr = effectiveOverclock ? Math.min(base, 2) : Math.min(base, 1.25);
+    if (targetDpr !== lastDpr) {
+      lastDpr = targetDpr;
+      renderer.setPixelRatio(targetDpr);
+      renderer.setSize(lastW, lastH);
+    }
+  };
+
+  const startWorldSynthesis = (chapterIdx: number, myGen: number) => {
+    if (disposed || myGen !== buildGen || currentChapter !== chapterIdx) return;
+    const isCancelled = () => disposed || myGen !== buildGen || currentChapter !== chapterIdx;
+
+    void (async () => {
+      const built = await livingWorlds.ensureWorld(
+        chapterIdx,
+        (prog) => {
+          if (isCancelled()) return;
+          curBuildProgress = prog;
+          emitTelemetry();
+        },
+        isCancelled
+      );
+      if (!built || isCancelled()) return;
+
+      // Precompile WebGPU/WGSL pipelines asynchronously while the wireframe keeps spinning smoothly!
+      const totalElems = livingWorlds.getElementCount(chapterIdx);
+      curBuildProgress = {
+        percent: 92,
+        current: totalElems,
+        total: totalElems,
+        phase: 'shaders',
+      };
+      emitTelemetry();
+      await yieldToMain();
+      if (isCancelled()) return;
+
+      const worldRoot = livingWorlds.getWorldRoot(chapterIdx);
+      if (worldRoot) {
+        const prevVis = worldRoot.visible;
+        worldRoot.visible = true;
+        try {
+          const asyncRenderer = renderer as unknown as {
+            compileAsync?: (obj: THREE.Object3D, cam: THREE.Camera, targetScene?: THREE.Scene) => Promise<unknown>;
+          };
+          if (typeof asyncRenderer.compileAsync === 'function') {
+            await asyncRenderer.compileAsync(worldRoot, camera, scene);
+          }
+        } catch {
+          // Graceful fallback if compileAsync is unsupported on a given WebGL2 driver
+        }
+        if (isCancelled()) {
+          worldRoot.visible = prevVis;
+          return;
+        }
+      }
+
+      curBuildProgress = {
+        percent: 100,
+        current: totalElems,
+        total: totalElems,
+        phase: 'ready',
+      };
+      warmupFramesRemaining = 2;
+      emitTelemetry();
+    })();
+  };
+
+  /**
+   * Strict staged load order (prevents text/UI freeze!):
+   *   1. Text pixel-assembly + Wireframe + Live counter finish uncontested
+   *   2. Cursor lighting smoothly wakes up (120ms lead-in)
+   *   3. 3DGS / WebGPU world synthesizes cooperatively in Ghost mode -> compileAsync -> reveal
+   */
+  const scheduleEnsureChapter = (chapterIdx: number, waitForText: boolean) => {
+    buildGen++;
+    const myGen = buildGen;
     if (pendingBuildTimer !== null) {
       window.clearTimeout(pendingBuildTimer);
       pendingBuildTimer = null;
     }
     if (forceProxy) {
       worldReady = false;
+      cursorLightReady = true;
+      curBuildProgress = { percent: 38, current: 14200, total: 38000, phase: 'geometry' };
       emitTelemetry();
       return;
     }
     if (customSplatName !== null || livingWorlds.isWorldBuilt(chapterIdx)) {
       worldReady = true;
       warmupFramesRemaining = 0;
+      cursorLightReady = true;
+      curBuildProgress = {
+        percent: 100,
+        current: livingWorlds.getElementCount(chapterIdx),
+        total: livingWorlds.getElementCount(chapterIdx),
+        phase: 'ready',
+      };
       emitTelemetry();
       return;
     }
+
     worldReady = false;
     warmupFramesRemaining = 0;
+    textReadyForChapter = !waitForText || inspectMode;
+    cursorLightReady = textReadyForChapter;
+    curBuildProgress = { percent: 6, current: 0, total: 100, phase: 'boot' };
     emitTelemetry();
-    // Yield briefly so the glitching interactive HologramPreviewProxy renders smoothly before streaming & compiling this chapter
-    pendingBuildTimer = window.setTimeout(() => {
-      pendingBuildTimer = null;
-      if (disposed || currentChapter !== chapterIdx) return;
-      void livingWorlds.ensureWorld(chapterIdx).then(() => {
-        if (disposed || currentChapter !== chapterIdx) return;
-        warmupFramesRemaining = 2;
-        emitTelemetry();
-      });
-    }, 60);
+
+    if (textReadyForChapter) {
+      // Stage 2 -> Stage 3: Cursor lighting activates first, then 3DGS synthesis starts cleanly 120ms later
+      pendingBuildTimer = window.setTimeout(() => {
+        pendingBuildTimer = null;
+        startWorldSynthesis(chapterIdx, myGen);
+      }, 120);
+    } else {
+      // Safety fallback timeout (900ms) in case a hidden/non-animating view never triggers onTransitionComplete
+      pendingBuildTimer = window.setTimeout(() => {
+        pendingBuildTimer = null;
+        if (disposed || myGen !== buildGen || currentChapter !== chapterIdx) return;
+        textReadyForChapter = true;
+        cursorLightReady = true;
+        startWorldSynthesis(chapterIdx, myGen);
+      }, 900);
+    }
   };
 
   emitTelemetry();
@@ -702,7 +821,9 @@ export async function createBacklandsStage(options: {
   const onResize = () => {
     const w = Math.max(1, Math.round(container.clientWidth || window.innerWidth));
     const h = Math.max(1, Math.round(container.clientHeight || window.innerHeight));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = inspectMode && overclockRig
+      ? Math.min(window.devicePixelRatio || 1, 2)
+      : Math.min(window.devicePixelRatio || 1, 1.25);
     if (w === lastW && h === lastH && dpr === lastDpr) return;
     lastW = w;
     lastH = h;
@@ -768,7 +889,18 @@ export async function createBacklandsStage(options: {
     curAberration += (preset.aberration - curAberration) * lightEase;
     curGrain += (preset.grain - curGrain) * lightEase;
     post.setSpaceParams(curBloom, curAberration, curGrain);
+
+    // Dual-path Optics: fastPipeline runs ZERO DoF passes in Ghost/CV reading mode;
+    // lazy opticsPipeline engages 80-sample Vogel-disc bokeh strictly when Inspect Mode + Optics is ON!
+    const useOptics = inspectMode && opticsEnabled;
+    const focusDist = Math.max(2.0, camera.position.length() - 0.55);
+    const bokehScale = overclockRig ? 3.2 : 2.2;
+    post.setOpticsParams(useOptics, focusDist, 2.75, bokehScale);
     post.stepFrame();
+
+    // Stage 2 gate: cursor lighting smoothly illuminates once Stage 1 text has crisply landed!
+    const targetCursorGate = cursorLightReady ? 1.0 : 0.0;
+    cursorLightGate += (targetCursorGate - cursorLightGate) * (1 - Math.exp(-dt * 6.0));
 
     gradientStage.update(
       dt,
@@ -777,12 +909,13 @@ export async function createBacklandsStage(options: {
       currentChapter,
       pointerSmooth,
       pointerActive,
+      cursorLightGate,
       isMobile,
       inspectMode
     );
     cursorPointLight.color.lerp(preset.cursorGlow, lightEase);
     cursorPointLight.position.set(pointerWorld.x, pointerWorld.y, 3.6);
-    const targetLightIntensity = pointerActive ? 6.5 : 0.0;
+    const targetLightIntensity = pointerActive ? 6.5 * cursorLightGate : 0.0;
     cursorPointLight.intensity += (targetLightIntensity - cursorPointLight.intensity) * (1 - Math.exp(-dt * 4.5));
 
     if (!dragging && !inspectMode) {
@@ -871,7 +1004,7 @@ export async function createBacklandsStage(options: {
   // Immediate frame 0 gradient backdrop render, then lazily compile active world behind HologramPreviewProxy
   camera.lookAt(lookTarget);
   raycaster.setFromCamera(pointerSmooth, camera);
-  gradientStage.update(1.0, 0, initPreset, initialChapter, pointerSmooth, false, initIsMobile, false);
+  gradientStage.update(1.0, 0, initPreset, initialChapter, pointerSmooth, false, 0.0, initIsMobile, false);
   livingWorlds.update(
     renderer,
     isWebGPU,
@@ -900,7 +1033,7 @@ export async function createBacklandsStage(options: {
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   post.render();
-  scheduleEnsureChapter(initialChapter);
+  scheduleEnsureChapter(initialChapter, true);
   if (!paused) {
     rafId = window.requestAnimationFrame(animate);
   }
@@ -915,10 +1048,53 @@ export async function createBacklandsStage(options: {
       }
       currentChapter = next;
       livingWorlds.setChapter(currentChapter);
-      scheduleEnsureChapter(currentChapter);
+      scheduleEnsureChapter(currentChapter, true);
+    },
+    notifyTextReady() {
+      if (disposed || textReadyForChapter) return;
+      textReadyForChapter = true;
+      cursorLightReady = true;
+      if (pendingBuildTimer !== null) {
+        window.clearTimeout(pendingBuildTimer);
+        pendingBuildTimer = null;
+      }
+      if (!worldReady && !forceProxy && customSplatName === null) {
+        const myGen = buildGen;
+        const ch = currentChapter;
+        // Brief 110ms pause so Stage 2 cursor lighting visibly wakes up before Stage 3 3DGS synthesis starts
+        pendingBuildTimer = window.setTimeout(() => {
+          pendingBuildTimer = null;
+          startWorldSynthesis(ch, myGen);
+        }, 110);
+      }
     },
     setInspectMode(inspect: boolean) {
       inspectMode = inspect;
+      if (!inspect) {
+        // Exiting Inspect Mode always restores Ghost default so browsing stays lean & instant!
+        overclockRig = false;
+      }
+      applyRigDpr();
+      livingWorlds.setQuality(inspect && overclockRig);
+      if (inspect && !textReadyForChapter) {
+        textReadyForChapter = true;
+        cursorLightReady = true;
+        if (pendingBuildTimer !== null) {
+          window.clearTimeout(pendingBuildTimer);
+          pendingBuildTimer = null;
+        }
+        if (!worldReady && !forceProxy) {
+          startWorldSynthesis(currentChapter, buildGen);
+        }
+      }
+    },
+    setOpticsEnabled(enabled: boolean) {
+      opticsEnabled = enabled;
+    },
+    setRigMode(overclock: boolean) {
+      overclockRig = inspectMode ? overclock : false;
+      applyRigDpr();
+      livingWorlds.setQuality(inspectMode && overclockRig);
     },
     triggerPulse() {
       livingWorlds.triggerPulse();
@@ -958,7 +1134,7 @@ export async function createBacklandsStage(options: {
       customSplatName = null;
       livingWorlds.resetCustomSplat();
       livingWorlds.setChapter(currentChapter);
-      scheduleEnsureChapter(currentChapter);
+      scheduleEnsureChapter(currentChapter, false);
     },
     dispose() {
       disposed = true;

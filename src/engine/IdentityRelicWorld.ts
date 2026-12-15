@@ -37,6 +37,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { createSliceYielder, yieldToMain, type WorldBuildProgressCallback } from './asyncBuild';
 import type { BioSculptureHandle, BioSculptureSoundHooks } from './BioSculptureWorld';
 import { curlFlow } from './tslCore';
 
@@ -534,17 +535,22 @@ interface WhipTendrilState {
  *   6. 260 popping & mitosis-replicating prismatic cobalt-lime micro-dew pearls nestled in the obsidian seams
  *   7. 42 drifting silky cobalt-silver & lime pappus parachutes + 340 glittering micro-sparks
  */
-export function createIdentityRelicWorld(
+export async function createIdentityRelicWorld(
   isMobile: boolean,
   isWebGPU: boolean,
-  soundHooks?: BioSculptureSoundHooks
-): BioSculptureHandle {
+  soundHooks?: BioSculptureSoundHooks,
+  onProgress?: WorldBuildProgressCallback,
+  isCancelled?: () => boolean
+): Promise<BioSculptureHandle> {
   const root = new THREE.Group();
   const disposables: Array<{ dispose: () => void }> = [];
   const rng = makeRng(0xc0ba1701);
+  const maybeYield = createSliceYielder(5);
 
   const uTime = uniform(0);
   const uDt = uniform(0.016);
+  const uOverclock = uniform(0.0);
+  let targetOverclock = 0.0;
   const uPointerCurr = uniform(new THREE.Vector3(10, 10, 10));
   const uPointerPrev = uniform(new THREE.Vector3(10, 10, 10));
   const uPointerVel = uniform(new THREE.Vector3(0, 0, 0));
@@ -604,8 +610,14 @@ export function createIdentityRelicWorld(
       const ribbonSpec = pow(saturate(dot(normalWorld, normalize(vec3(0.55, 0.45, 0.7)))), float(64.0));
       const indigoRim = vec3(0.16, 0.34, 0.88).mul(fres.mul(0.28).add(curSheen.mul(0.35)));
       const limeEcho = vec3(0.58, 0.96, 0.12).mul(curSheen.mul(fres.mul(0.45)));
+      // Inspect Overclock — Holographic Refraction Surge: chartreuse plasma fracture veins & iridescent oil-slick sheen!
+      const veinPulse = pow(smoothstep(float(0.58), float(0.88), abs(sin(strata.mul(9.0).sub(uTime.mul(1.8))))), float(3.0));
+      const ocPlasma = mix(vec3(0.67, 0.97, 0.08), vec3(0.22, 0.68, 1.0), fres)
+        .mul(veinPulse.mul(0.85).add(fres.mul(0.55)))
+        .mul(uOverclock);
       return indigoRim
         .add(limeEcho)
+        .add(ocPlasma)
         .add(vec3(1.0, 0.99, 0.98).mul(ribbonSpec.mul(1.8).add(starGlint.mul(2.4))));
     })();
 
@@ -769,8 +781,8 @@ export function createIdentityRelicWorld(
     disposables.push(geo);
   }
 
-  // 38,000 (desktop) / 14,000 (mobile) GPU-simulated royal-cobalt velvet micro-flocking shoots!
-  const furCount = isMobile ? 14000 : 38000;
+  // 34,000 (desktop) / 14,000 (mobile) max velvet micro-flocking shoots (Ghost default renders 42%, Overclock unlocks 100%!)
+  const furCount = isMobile ? 14000 : 34000;
   const furHomeArr = new Float32Array(furCount * 4);
   const furNormArr = new Float32Array(furCount * 4);
   const furDataArr = new Float32Array(furCount * 4);
@@ -818,12 +830,37 @@ export function createIdentityRelicWorld(
     furDataArr[o + 1] = 1.05 + rng() * 0.5;
     furDataArr[o + 2] = rng();
     furDataArr[o + 3] = rng() * Math.PI * 2;
+
+    if ((i & 3071) === 3071) {
+      onProgress?.({
+        percent: Math.min(72, Math.round(14 + ((i + 1) / furCount) * 58)),
+        current: i + 1,
+        total: furCount,
+        phase: 'geometry',
+      });
+      await maybeYield();
+      if (isCancelled?.()) {
+        disposables.forEach((d) => d.dispose());
+        return {
+          root,
+          elementCount: 0,
+          disposables: [],
+          tryGrabBubble: () => false,
+          releaseBubble: () => {},
+          triggerClick: () => {},
+          update: () => {},
+        };
+      }
+    }
   }
+  await yieldToMain();
 
   const tuftGeo = buildVelvetTuftGeometry();
   disposables.push(tuftGeo);
 
   let furComputeNode: THREE.ComputeNode | null = null;
+  let webgpuFurMesh: THREE.Mesh | null = null;
+  let fallbackFurGeo: THREE.InstancedBufferGeometry | null = null;
   const fallbackTrails = Array.from({ length: 6 }, () => ({
     pos: new THREE.Vector3(10, 10, 10),
     vel: new THREE.Vector3(0, 0, 0),
@@ -968,24 +1005,32 @@ export function createIdentityRelicWorld(
     furMat.emissiveNode = Fn(() => {
       const tipMask = smoothstep(0.45, 1.0, uv().y);
       const sparkle = pow(sin(uTime.mul(3.4).add(vSeed.mul(31.4))).mul(0.5).add(0.5), float(3.2));
-      return vec3(0.32, 0.64, 1.0)
+      const ocPulse = pow(sin(positionWorld.x.mul(3.8).sub(uTime.mul(2.2)).add(positionWorld.y.mul(2.4))).mul(0.5).add(0.5), float(4.0));
+      const baseGlow = vec3(0.32, 0.64, 1.0)
         .mul(pow(vActivation, float(1.4)).mul(0.52))
         .mul(tipMask)
         .mul(float(0.45).add(sparkle.mul(0.55)));
+      const ocGlow = mix(vec3(0.28, 0.62, 1.0), vec3(0.67, 0.97, 0.08), ocPulse)
+        .mul(tipMask)
+        .mul(ocPulse.mul(0.52).add(sparkle.mul(0.3)))
+        .mul(uOverclock);
+      return baseGlow.add(ocGlow);
     })();
 
     const furMesh = new THREE.Mesh(tuftGeo, furMat);
-    furMesh.count = furCount;
+    furMesh.count = Math.round(furCount * 0.42); // Ghost default!
     furMesh.frustumCulled = false;
+    webgpuFurMesh = furMesh;
     root.add(furMesh);
     disposables.push(furMat);
   } else {
     const instGeo = new THREE.InstancedBufferGeometry();
+    fallbackFurGeo = instGeo;
     instGeo.index = tuftGeo.index;
     instGeo.attributes.position = tuftGeo.attributes.position;
     instGeo.attributes.normal = tuftGeo.attributes.normal;
     instGeo.attributes.uv = tuftGeo.attributes.uv;
-    instGeo.instanceCount = furCount;
+    instGeo.instanceCount = Math.round(furCount * 0.42); // Ghost default!
     instGeo.setAttribute('aHome', new THREE.InstancedBufferAttribute(furHomeArr, 4));
     instGeo.setAttribute('aNorm', new THREE.InstancedBufferAttribute(furNormArr, 4));
     instGeo.setAttribute('aData', new THREE.InstancedBufferAttribute(furDataArr, 4));
@@ -2121,12 +2166,24 @@ export function createIdentityRelicWorld(
       writeTRS(sporeArr, i, nx, ny, nz, spScl[i] * twinkle);
     }
     sporeMesh.instanceMatrix.needsUpdate = true;
+    uOverclock.value += (targetOverclock - uOverclock.value) * (1 - Math.exp(-safeDt * 4.0));
+  };
+
+  const setQuality = (overclock: boolean) => {
+    targetOverclock = overclock ? 1.0 : 0.0;
+    const targetFur = overclock ? furCount : Math.round(furCount * 0.42);
+    if (webgpuFurMesh) {
+      webgpuFurMesh.count = targetFur;
+    } else if (fallbackFurGeo) {
+      fallbackFurGeo.instanceCount = targetFur;
+    }
   };
 
   return {
     root,
     elementCount: furCount + pearlCount + pappusCount + sporeCount + whipTendrils.length + elasticVeils.length,
     disposables,
+    setQuality,
     tryGrabBubble,
     releaseBubble,
     triggerClick,

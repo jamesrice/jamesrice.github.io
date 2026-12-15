@@ -59,10 +59,21 @@ export function App() {
   const [inspectMode, setInspectMode] = useState<boolean>(() =>
     new URLSearchParams(window.location.search).has('inspect')
   );
+  // Ghost mode is site-wide default; Overclock is strictly unlocked inside Inspect Mode!
+  const [rigOverclock, setRigOverclock] = useState<boolean>(() => {
+    const p = new URLSearchParams(window.location.search);
+    return p.has('inspect') && p.has('overclock');
+  });
+  const [opticsEnabled, setOpticsEnabled] = useState<boolean>(true);
+  const textReadyRef = useRef<boolean>(false);
   const chapterIndexRef = useRef<number>(chapterIndex);
   const inspectModeRef = useRef<boolean>(inspectMode);
+  const rigOverclockRef = useRef<boolean>(rigOverclock);
+  const opticsEnabledRef = useRef<boolean>(opticsEnabled);
   chapterIndexRef.current = chapterIndex;
   inspectModeRef.current = inspectMode;
+  rigOverclockRef.current = rigOverclock;
+  opticsEnabledRef.current = opticsEnabled;
   const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
   const [dragOverMedia, setDragOverMedia] = useState<boolean>(false);
   const [activePdf, setActivePdf] = useState<FragmentEntry | null>(() =>
@@ -83,6 +94,7 @@ export function App() {
     splatCount: 0,
     customSplatName: null,
     worldReady: false,
+    buildProgress: { percent: 2, current: 0, total: 100, phase: 'boot' },
   });
 
   const showToast = useCallback((msg: string) => {
@@ -94,6 +106,7 @@ export function App() {
 
   const goToChapter = useCallback((nextIdx: number) => {
     const wrapped = ((nextIdx % CHAPTERS.length) + CHAPTERS.length) % CHAPTERS.length;
+    textReadyRef.current = false;
     setChapterIndex(wrapped);
     if (CHAPTERS[wrapped]?.id !== 'fragments') {
       setActivePdf(null);
@@ -117,68 +130,85 @@ export function App() {
     }
   }, []);
 
-  // Lazily stream & initialize WebGPU + Three.js r187 + TSL + 3DGS stage behind the instant HologramPreviewProxy
+  // Defer WebGPU + Three.js r187 stage bootstrap slightly after first paint so page typography,
+  // interactive CV controls, and HologramPreviewProxy render immediately with zero startup freeze!
   useEffect(() => {
     const container = stageContainerRef.current;
     if (!container) return;
 
     let cancelled = false;
+    let bootTimer: number | null = null;
     const audio = new AmbientAudioEngine();
     audioRef.current = audio;
 
-    import('./engine/BacklandsStage')
-      .then(({ createBacklandsStage }) => {
-        if (cancelled) return null;
-        return createBacklandsStage({
-          container,
-          initialChapter: chapterIndexRef.current,
-          onTelemetry: (t) => {
-            if (!cancelled) {
-              setTelemetry((prev) =>
-                prev.backend === t.backend &&
-                prev.customSplatName === t.customSplatName &&
-                prev.worldReady === t.worldReady &&
-                prev.splatCount === t.splatCount
-                  ? prev
-                  : t
-              );
-            }
-          },
-          onStagePulse: (activeChapterIdx) => {
-            const chId = CHAPTERS[activeChapterIdx]?.id;
-            if (chId === 'origin') {
-              audio.playWaterRipple();
-            } else if (chId !== 'ventures' && chId !== 'identity') {
-              audio.playClick();
-            }
-          },
-          bioSoundHooks: {
-            onPop: (pitchNorm) => audio.playBubblePop(pitchNorm),
-            onBubbleStretch: (intensity, isRelease) => audio.playBubbleStretch(intensity, isRelease),
-            onOrbChime: (orbIndex) => audio.playGlassChime(orbIndex),
-          },
+    const startStage = () => {
+      if (cancelled) return;
+      import('./engine/BacklandsStage')
+        .then(({ createBacklandsStage }) => {
+          if (cancelled) return null;
+          return createBacklandsStage({
+            container,
+            initialChapter: chapterIndexRef.current,
+            onTelemetry: (t) => {
+              if (!cancelled) {
+                setTelemetry((prev) =>
+                  prev.backend === t.backend &&
+                  prev.customSplatName === t.customSplatName &&
+                  prev.worldReady === t.worldReady &&
+                  prev.splatCount === t.splatCount &&
+                  prev.buildProgress.percent === t.buildProgress.percent &&
+                  prev.buildProgress.phase === t.buildProgress.phase
+                    ? prev
+                    : t
+                );
+              }
+            },
+            onStagePulse: (activeChapterIdx) => {
+              const chId = CHAPTERS[activeChapterIdx]?.id;
+              if (chId === 'origin') {
+                audio.playWaterRipple();
+              } else if (chId !== 'ventures' && chId !== 'identity') {
+                audio.playClick();
+              }
+            },
+            bioSoundHooks: {
+              onPop: (pitchNorm) => audio.playBubblePop(pitchNorm),
+              onBubbleStretch: (intensity, isRelease) => audio.playBubbleStretch(intensity, isRelease),
+              onOrbChime: (orbIndex) => audio.playGlassChime(orbIndex),
+            },
+          });
+        })
+        .then((ctrl) => {
+          if (!ctrl) return;
+          if (cancelled) {
+            ctrl.dispose();
+            return;
+          }
+          stageCtrlRef.current = ctrl;
+          ctrl.setRigMode(inspectModeRef.current && rigOverclockRef.current);
+          ctrl.setOpticsEnabled(opticsEnabledRef.current);
+          ctrl.setChapter(chapterIndexRef.current);
+          if (inspectModeRef.current) {
+            ctrl.setInspectMode(true);
+          } else if (textReadyRef.current) {
+            ctrl.notifyTextReady();
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setTelemetry((prev) => ({ ...prev, backend: 'fallback' }));
+          }
         });
-      })
-      .then((ctrl) => {
-        if (!ctrl) return;
-        if (cancelled) {
-          ctrl.dispose();
-          return;
-        }
-        stageCtrlRef.current = ctrl;
-        ctrl.setChapter(chapterIndexRef.current);
-        if (inspectModeRef.current) {
-          ctrl.setInspectMode(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setTelemetry((prev) => ({ ...prev, backend: 'fallback' }));
-        }
-      });
+    };
+
+    const rafId = window.requestAnimationFrame(() => {
+      bootTimer = window.setTimeout(startStage, 90);
+    });
 
     return () => {
       cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      if (bootTimer !== null) window.clearTimeout(bootTimer);
       stageCtrlRef.current?.dispose();
       stageCtrlRef.current = null;
       audio.dispose();
@@ -186,10 +216,21 @@ export function App() {
     };
   }, []);
 
-  // Sync inspect mode with WebGPU camera rig
+  // Sync inspect mode, rig effort (Ghost default / Inspect-only Overclock), and macro Optics (DoF)
   useEffect(() => {
+    if (!inspectMode) {
+      setRigOverclock(false);
+    }
     stageCtrlRef.current?.setInspectMode(inspectMode);
   }, [inspectMode]);
+
+  useEffect(() => {
+    stageCtrlRef.current?.setRigMode(inspectMode && rigOverclock);
+  }, [inspectMode, rigOverclock]);
+
+  useEffect(() => {
+    stageCtrlRef.current?.setOpticsEnabled(opticsEnabled);
+  }, [opticsEnabled]);
 
   // Keyboard navigation (Arrows, 1–6, I for inspect, Esc closes mini PDF viewer or inspect mode)
   useEffect(() => {
@@ -224,6 +265,9 @@ export function App() {
       } else if (e.key.toLowerCase() === 'i') {
         e.preventDefault();
         setInspectMode((v) => !v);
+      } else if (e.key.toLowerCase() === 'f' && inspectMode) {
+        e.preventDefault();
+        setOpticsEnabled((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -345,11 +389,12 @@ export function App() {
         aria-label={`Interactive ${telemetry.customSplatName ?? currentChapter.relicName} WebGPU 3DGS stage`}
       />
 
-      {/* Instant-Loading Interactive Glitching 3D Hologram Preview Proxy (fills stage at t=0ms while WebGPU compiles) */}
+      {/* Instant-Loading Interactive Glitching 3D Hologram Preview Proxy with Live Synthesis Counter */}
       <HologramPreviewProxy
         chapter={currentChapter.id}
         visible={forceProxy || !telemetry.worldReady}
         inspectMode={inspectMode}
+        progress={telemetry.buildProgress}
       />
 
       {/* Subtle Readability Gradient Veil (dissolves cleanly in Inspect Mode) */}
@@ -449,6 +494,10 @@ export function App() {
           >
             <ChapterTransitionStage
               chapter={currentChapter.id}
+              onTransitionComplete={() => {
+                textReadyRef.current = true;
+                stageCtrlRef.current?.notifyTextReady();
+              }}
               renderChapter={(ch) => (
                 <ChapterView
                   chapter={ch}
@@ -534,6 +583,70 @@ export function App() {
               Release to sculpt your image into a live interactive 3DGS cloud on this stage.
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Whisper-quiet Cyberpunk Inspector Controls (visible strictly in Inspect Mode — fixed 1.0x tempo, no speed menu) */}
+      {inspectMode && (
+        <div
+          data-ui-interactive="true"
+          className="fixed bottom-20 sm:bottom-7 right-4 sm:right-10 z-30 flex items-center gap-2 pointer-events-auto"
+        >
+          <div
+            role="group"
+            aria-label="Render rig effort"
+            className="bk-glass inline-flex items-center gap-0.5 p-1 rounded-full"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                audioRef.current?.playClick();
+                setRigOverclock(false);
+              }}
+              aria-pressed={!rigOverclock}
+              title="Ghost — lean low-overhead deck trace"
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border-0 cursor-pointer transition-colors ${
+                !rigOverclock
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
+                  : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Ghost
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                audioRef.current?.playClick();
+                setRigOverclock(true);
+              }}
+              aria-pressed={rigOverclock}
+              title="Overclock — full Retina optics & max specimen fidelity"
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border-0 cursor-pointer transition-colors ${
+                rigOverclock
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
+                  : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Overclock
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              audioRef.current?.playClick();
+              setOpticsEnabled((v) => !v);
+            }}
+            aria-pressed={opticsEnabled}
+            title="Toggle Macro Bokeh Optics (F)"
+            className={`bk-glass px-3 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+              opticsEnabled
+                ? '!bg-[var(--accent)] !text-[var(--accent-ink)] font-bold border-0'
+                : 'text-[var(--muted)] hover:text-[var(--ink)]'
+            }`}
+          >
+            Optics
+          </button>
         </div>
       )}
 

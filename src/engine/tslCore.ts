@@ -21,6 +21,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 
 /** Fast deterministic 3D lattice hash in TSL returning [-1, 1]^3. */
 export const hash33 = /*@__PURE__*/ Fn(([p]: [THREE.Node<'vec3'>]) => {
@@ -62,81 +63,117 @@ export const curlFlow = /*@__PURE__*/ Fn(([p]: [THREE.Node<'vec3'>]) => {
 export interface PostPipelineHandle {
   render: () => void;
   setSpaceParams: (bloomStrength: number, aberration: number, grainAmount?: number) => void;
+  setOpticsParams: (enabled: boolean, focusDistance: number, focalLength: number, bokehScale: number) => void;
   stepFrame: () => void;
   dispose: () => void;
 }
 
 /**
- * Unified HDR WebGPU post-processing pipeline modeled on low-cortisol's PostPipeline:
- *   HDR scenePass -> selective Bloom -> optical radial Chromatic Aberration
- *   -> ACES Filmic Tone Mapping -> optical vignette + shadow-weighted film grain.
+ * Dual-path WebGPU HDR post-processing pipeline:
+ *  - Default `fastPipeline`: Zero DoF GPU cost or shader compile overhead during Ghost / CV browsing.
+ *  - Lazy `opticsPipeline`: Built strictly on demand when Inspect Mode Optics (80-sample Vogel DoF) is engaged.
  */
 export function createBacklandsPostPipeline(
   renderer: THREE.WebGPURenderer,
   scene: THREE.Scene,
   camera: THREE.Camera
 ): PostPipelineHandle {
-  const pipeline = new THREE.RenderPipeline(renderer);
-
-  const scenePass = pass(scene, camera);
-  const sceneColor = scenePass.getTextureNode('output');
-
-  const combined = convertToTexture(sceneColor);
-  const bloomPass = bloom(combined, 0.44, 0.68, 0.78);
-  const bloomColor = bloomPass.getTextureNode();
-
   const uAberration = uniform(0.008);
   const uVignette = uniform(0.32);
   const uGrain = uniform(0.022);
   const uFrame = uniform(0);
 
-  const lensColor = Fn(() => {
-    const st = uv();
-    const centered = st.sub(0.5);
-    const offset = centered.mul(dot(centered, centered)).mul(uAberration);
+  const uFocusDistance = uniform(5.6);
+  const uFocalLength = uniform(2.8);
+  const uBokehScale = uniform(3.0);
 
-    const r = combined.sample(st.add(offset)).r.add(bloomColor.sample(st.add(offset)).r);
-    const g = combined.sample(st).g.add(bloomColor.sample(st).g);
-    const b = combined.sample(st.sub(offset)).b.add(bloomColor.sample(st.sub(offset)).b);
-    return vec4(r, g, b, 1.0);
-  });
+  let curBloomStrength = 0.32;
+  let opticsActive = false;
 
-  const display = renderOutput(lensColor(), THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace);
+  const buildGradedChain = (
+    baseTex: THREE.TextureNode,
+    bloomTex: THREE.TextureNode
+  ) => {
+    const lensColor = Fn(() => {
+      const st = uv();
+      const centered = st.sub(0.5);
+      const offset = centered.mul(dot(centered, centered)).mul(uAberration);
+      const r = baseTex.sample(st.add(offset)).r.add(bloomTex.sample(st.add(offset)).r);
+      const g = baseTex.sample(st).g.add(bloomTex.sample(st).g);
+      const b = baseTex.sample(st.sub(offset)).b.add(bloomTex.sample(st.sub(offset)).b);
+      return vec4(r, g, b, 1.0);
+    });
 
-  const graded = Fn(() => {
-    const color = display.rgb.toVar();
+    const display = renderOutput(lensColor(), THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace);
 
-    // Soft optical lens vignette
-    const centered = uv().sub(0.5);
-    const falloff = smoothstep(0.36, 1.12, length(centered.mul(vec2(1.0, 1.08))).mul(1.36));
-    color.mulAssign(mix(float(1.0), float(1.0).sub(uVignette), falloff));
+    return Fn(() => {
+      const color = display.rgb.toVar();
+      const centered = uv().sub(0.5);
+      const falloff = smoothstep(float(0.36), float(1.12), length(centered.mul(vec2(1.0, 1.08))).mul(1.36));
+      color.mulAssign(mix(float(1.0), float(1.0).sub(uVignette), falloff));
 
-    // Shadow-weighted film grain (eliminates 8-bit dark banding)
-    const seed = screenCoordinate.xy.add(vec2(uFrame.mul(37.0), uFrame.mul(17.0)));
-    const grainNoise = fract(sin(dot(seed, vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5);
-    const luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    color.addAssign(grainNoise.mul(uGrain).mul(mix(float(1.0), float(0.25), luma)));
+      const seed = screenCoordinate.xy.add(vec2(uFrame.mul(37.0), uFrame.mul(17.0)));
+      const grainNoise = fract(sin(dot(seed, vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5);
+      const luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+      color.addAssign(grainNoise.mul(uGrain).mul(mix(float(1.0), float(0.25), luma)));
+      return vec4(color, 1.0);
+    })();
+  };
 
-    return vec4(color, 1.0);
-  });
+  // 1. Zero-DoF Fast Pipeline (used by default on load & Ghost reading mode!)
+  const fastPipeline = new THREE.RenderPipeline(renderer);
+  const fastScenePass = pass(scene, camera);
+  const fastSceneTex = convertToTexture(fastScenePass.getTextureNode('output'));
+  const fastBloomPass = bloom(fastSceneTex, curBloomStrength, 0.68, 0.78);
+  fastPipeline.outputColorTransform = false;
+  fastPipeline.outputNode = buildGradedChain(fastSceneTex, fastBloomPass.getTextureNode());
 
-  pipeline.outputColorTransform = false;
-  pipeline.outputNode = graded();
+  // 2. Lazy Macro Bokeh Optics Pipeline (built ONLY when Inspect Mode Optics is turned ON)
+  let opticsPipeline: THREE.RenderPipeline | null = null;
+  let opticsBloomPass: ReturnType<typeof bloom> | null = null;
+
+  const ensureOpticsPipeline = () => {
+    if (opticsPipeline) return opticsPipeline;
+    const pipe = new THREE.RenderPipeline(renderer);
+    const sPass = pass(scene, camera);
+    const sColor = sPass.getTextureNode('output');
+    const dofNode = dof(sColor, sPass.getViewZNode(), uFocusDistance, uFocalLength, uBokehScale);
+    const dofTex = convertToTexture(dofNode);
+    const bPass = bloom(dofTex, curBloomStrength, 0.68, 0.78);
+    pipe.outputColorTransform = false;
+    pipe.outputNode = buildGradedChain(dofTex, bPass.getTextureNode());
+    opticsPipeline = pipe;
+    opticsBloomPass = bPass;
+    return pipe;
+  };
 
   return {
     render() {
-      pipeline.render();
+      if (opticsActive) {
+        ensureOpticsPipeline().render();
+      } else {
+        fastPipeline.render();
+      }
     },
     setSpaceParams(bloomStrength: number, aberration: number, grainAmount = 0.022) {
-      bloomPass.strength.value = bloomStrength;
+      curBloomStrength = bloomStrength;
+      fastBloomPass.strength.value = bloomStrength;
+      if (opticsBloomPass) opticsBloomPass.strength.value = bloomStrength;
       uAberration.value = aberration;
       uGrain.value = grainAmount;
+    },
+    setOpticsParams(enabled: boolean, focusDistance: number, focalLength: number, bokehScale: number) {
+      opticsActive = enabled;
+      uFocusDistance.value = focusDistance;
+      uFocalLength.value = focalLength;
+      uBokehScale.value = bokehScale;
     },
     stepFrame() {
       uFrame.value = (uFrame.value + 1) % 4096;
     },
     dispose() {
-      pipeline.dispose();
+      fastPipeline.dispose();
+      opticsPipeline?.dispose();
     },
   };
 }

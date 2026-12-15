@@ -4,6 +4,7 @@ import type { ChapterId } from '../data/cv';
 interface ChapterTransitionStageProps {
   chapter: ChapterId;
   renderChapter: (chapter: ChapterId) => ReactNode;
+  onTransitionComplete?: () => void;
 }
 
 interface PixelParticle {
@@ -26,11 +27,17 @@ interface PixelParticle {
  *    layout rects of the incoming headline, copy, pills, and cards — flying in and assembling
  *    cleanly into place on every section visit while the outgoing copy dissolves cleanly.
  */
-export function ChapterTransitionStage({ chapter, renderChapter }: ChapterTransitionStageProps) {
+export function ChapterTransitionStage({
+  chapter,
+  renderChapter,
+  onTransitionComplete,
+}: ChapterTransitionStageProps) {
   const incomingRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number>(0);
   const prevChapterRef = useRef<ChapterId>(chapter);
+  const onCompleteRef = useRef(onTransitionComplete);
+  onCompleteRef.current = onTransitionComplete;
 
   const [activeChapter, setActiveChapter] = useState<ChapterId>(chapter);
   const [exitingChapter, setExitingChapter] = useState<ChapterId | null>(null);
@@ -64,6 +71,7 @@ export function ChapterTransitionStage({ chapter, renderChapter }: ChapterTransi
 
     if (prefersReduced) {
       setPixelActive(false);
+      onCompleteRef.current?.();
       return;
     }
 
@@ -117,7 +125,10 @@ export function ChapterTransitionStage({ chapter, renderChapter }: ChapterTransi
       });
     });
 
-    if (rects.length === 0) return;
+    if (rects.length === 0) {
+      onCompleteRef.current?.();
+      return;
+    }
 
     // Deterministic fast PRNG per transition
     let seed = (transitionId * 2654435761) | 0;
@@ -224,6 +235,7 @@ export function ChapterTransitionStage({ chapter, renderChapter }: ChapterTransi
       } else {
         ctx.clearRect(0, 0, vw, vh);
         setPixelActive(false);
+        onCompleteRef.current?.();
       }
     };
 

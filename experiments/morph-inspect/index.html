@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#050806" />
+    <title>BACKLANDS // Specimen Deck (Experiment)</title>
+  </head>
+  <body>
+    <div id="stage-root" aria-label="Interactive WebGPU specimen deck"></div>
+
+    <div class="hud-shell">
+      <header class="hud-top">
+        <div class="brand-cluster">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-mark">BACKLANDS</span>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <span class="brand-sub">Specimen Deck</span>
+        </div>
+
+        <div class="telemetry-cluster">
+          <span id="telemetry-backend" class="mono-pill">WEBGPU</span>
+          <span id="telemetry-rig" class="mono-pill">OVERCLOCK</span>
+          <span id="telemetry-fps" class="mono-pill">60 FPS</span>
+          <span id="telemetry-phase" class="mono-pill">00%</span>
+        </div>
+      </header>
+
+      <aside class="specimen-meta" aria-live="polite">
+        <h1 id="specimen-title">Abyssal Jellyfish</h1>
+        <p id="specimen-desc">
+          High-fidelity Backlands 02 Origin rebuild: 24-scallop blown-glass exumbrella with branching gastrovascular canals, backlit porcelain-coral gonad heart, 4 volumetric pleated oral arms, and 5,100+ instanced papillae &amp; nematocyst pearls.
+        </p>
+        <div class="phase-strip">
+          <span class="phase-label" id="phase-name">Phase 01 — Diastole Expansion</span>
+          <div class="phase-track" id="phase-track" role="slider" aria-label="Loop phase scrub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="phase-fill" id="phase-fill"></div>
+          </div>
+        </div>
+      </aside>
+
+      <footer class="hud-bottom">
+        <div class="pill-group" role="group" aria-label="Render rig effort">
+          <button
+            type="button"
+            class="seg-btn"
+            id="btn-quality-low"
+            aria-pressed="false"
+            title="Ghost — stripped-down low-overhead deck trace"
+          >
+            Ghost
+          </button>
+          <button
+            type="button"
+            class="seg-btn is-active"
+            id="btn-quality-high"
+            aria-pressed="true"
+            title="Overclock — full Retina optics &amp; max specimen fidelity"
+          >
+            Overclock
+          </button>
+        </div>
+
+        <nav class="pill-group specimen-switcher" aria-label="Specimen selector">
+          <button type="button" class="icon-btn" id="btn-prev" aria-label="Previous specimen" title="Previous specimen">
+            &#8592;
+          </button>
+          <button type="button" class="specimen-tab is-active" id="btn-spec-0" aria-pressed="true">
+            Abyssal Jellyfish
+          </button>
+          <button type="button" class="specimen-tab" id="btn-spec-1" aria-pressed="false">
+            Ocular Gyroid
+          </button>
+          <button type="button" class="icon-btn" id="btn-next" aria-label="Next specimen" title="Next specimen">
+            &#8594;
+          </button>
+        </nav>
+
+        <div class="pill-group controls-group" role="group" aria-label="Inspector optics controls">
+          <button type="button" class="ctrl-btn is-active" id="btn-dof" aria-pressed="true" title="Toggle Macro Bokeh Optics (F)">
+            Optics
+          </button>
+          <button type="button" class="ctrl-btn" id="btn-macro" aria-pressed="false" title="Toggle Macro Close-Up Rig (M)">
+            Macro
+          </button>
+          <button type="button" class="ctrl-btn" id="btn-backdrop" aria-pressed="false" title="Toggle Abyss / Light Table Backdrop (D)">
+            Abyss
+          </button>
+          <button type="button" class="ctrl-btn" id="btn-pause" aria-pressed="false" title="Freeze / Run Kinetic Loop (Space)">
+            Freeze
+          </button>
+          <button type="button" class="ctrl-btn" id="btn-reset" title="Zero Camera Orbit (R)">
+            Zero
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
