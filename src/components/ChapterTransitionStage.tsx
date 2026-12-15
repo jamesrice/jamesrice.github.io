@@ -81,7 +81,8 @@ export function ChapterTransitionStage({
 
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isNarrow = vw < 740;
+    const dpr = Math.min(window.devicePixelRatio || 1, isNarrow ? 1.5 : 2);
 
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
@@ -94,7 +95,7 @@ export function ChapterTransitionStage({
     // Sample actual rendered viewport rects inside the incoming chapter
     const targets = incoming.querySelectorAll('h1, h2, h3, p, button, a, li');
     const particles: PixelParticle[] = [];
-    const maxParticles = 1250;
+    const maxParticles = isNarrow ? 460 : 1100;
 
     const rects: Array<{
       x: number;

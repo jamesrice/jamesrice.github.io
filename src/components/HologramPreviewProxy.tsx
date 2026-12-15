@@ -664,12 +664,12 @@ export function HologramPreviewProxy({
 
     let w = window.innerWidth;
     let h = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, w < 740 ? 1.5 : 2);
 
     const resize = () => {
       w = Math.max(1, window.innerWidth);
       h = Math.max(1, window.innerHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, w < 740 ? 1.5 : 2);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       canvas.style.width = `${w}px`;
@@ -941,7 +941,8 @@ export function HologramPreviewProxy({
       }
 
       // 5. Horizontal holographic scan-line tear & digital slice glitching across the object bounding zone
-      if (glitchBurst > 0.16) {
+      // Skip self-drawImage readback on narrow/mobile canvases (iOS Safari stalls on GPU->CPU->GPU canvas copies)
+      if (glitchBurst > 0.16 && w >= 740) {
         const sliceCount = glitchBurst > 0.55 ? 7 : 3;
         const zoneTop = Math.max(0, Math.floor((stageY - unitScale * 1.65) * dpr));
         const zoneHeight = Math.min(canvas.height - zoneTop, Math.ceil(unitScale * 3.3 * dpr));

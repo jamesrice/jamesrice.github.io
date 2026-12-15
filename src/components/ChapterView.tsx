@@ -767,6 +767,8 @@ export function ChapterView({
                           key={slide.id}
                           src={slide.imageSrc}
                           alt={slide.title}
+                          loading="lazy"
+                          decoding="async"
                           style={{ objectPosition: slide.focalPoint ?? '50% 50%' }}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                         />

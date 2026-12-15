@@ -600,7 +600,28 @@ export async function buildFragmentsRidgeWorld(
   root.add(dewMesh);
   disposables.push(pearlGeo, dewInst, dewMat);
 
-  // 380 floating 3D micro-frost bokeh motes
+  // 380 floating 3D micro-frost bokeh motes (100% GPU TSL, Zero CPU Tick!)
+  const moteInst = new THREE.InstancedBufferGeometry();
+  moteInst.index = pearlGeo.index;
+  moteInst.attributes.position = pearlGeo.attributes.position;
+  moteInst.attributes.normal = pearlGeo.attributes.normal;
+  moteInst.attributes.uv = pearlGeo.attributes.uv;
+  moteInst.instanceCount = MAX_MOTES;
+
+  const moteHomeArr = new Float32Array(MAX_MOTES * 3);
+  const moteMetaArr = new Float32Array(MAX_MOTES * 2); // scl, ph
+  for (let i = 0; i < MAX_MOTES; i++) {
+    const a = rng() * Math.PI * 2;
+    const rad = 1.65 + rng() * 2.1;
+    moteHomeArr[i * 3] = Math.cos(a) * rad;
+    moteHomeArr[i * 3 + 1] = (rng() - 0.5) * 3.1;
+    moteHomeArr[i * 3 + 2] = (rng() - 0.5) * 3.2;
+    moteMetaArr[i * 2] = 0.006 + Math.pow(rng(), 2.2) * 0.018;
+    moteMetaArr[i * 2 + 1] = rng() * Math.PI * 2;
+  }
+  moteInst.setAttribute('aMoteHome', new THREE.InstancedBufferAttribute(moteHomeArr, 3));
+  moteInst.setAttribute('aMoteMeta', new THREE.InstancedBufferAttribute(moteMetaArr, 2));
+
   const moteMat = new THREE.MeshPhysicalNodeMaterial({
     color: new THREE.Color('#d6f2ff'),
     emissive: new THREE.Color('#9068ff'),
@@ -608,25 +629,21 @@ export async function buildFragmentsRidgeWorld(
     roughness: 0.12,
     clearcoat: 1.0,
   });
-  const moteMesh = new THREE.InstancedMesh(pearlGeo, moteMat, MAX_MOTES);
-  const dummy = new THREE.Object3D();
-  const moteSeeds: Array<{ x: number; y: number; z: number; scl: number; ph: number }> = [];
-  for (let i = 0; i < MAX_MOTES; i++) {
-    const a = rng() * Math.PI * 2;
-    const rad = 1.65 + rng() * 2.1;
-    const x = Math.cos(a) * rad;
-    const y = (rng() - 0.5) * 3.1;
-    const z = (rng() - 0.5) * 3.2;
-    const scl = 0.006 + Math.pow(rng(), 2.2) * 0.018;
-    moteSeeds.push({ x, y, z, scl, ph: rng() * Math.PI * 2 });
-    dummy.position.set(x, y, z);
-    dummy.scale.setScalar(scl);
-    dummy.updateMatrix();
-    moteMesh.setMatrixAt(i, dummy.matrix);
-  }
-  moteMesh.instanceMatrix.needsUpdate = true;
+  moteMat.positionNode = Fn(() => {
+    const home = attribute('aMoteHome', 'vec3');
+    const meta = attribute('aMoteMeta', 'vec2');
+    const ph = meta.y;
+    const drift = vec3(
+      sin(shared.uTime.mul(0.42).add(ph)).mul(0.14),
+      cos(shared.uTime.mul(0.36).add(ph.mul(1.3))).mul(0.12),
+      sin(shared.uTime.mul(0.31).add(ph.mul(0.7))).mul(0.12)
+    );
+    return home.add(drift).add(positionLocal.mul(meta.x));
+  })();
+  const moteMesh = new THREE.Mesh(moteInst, moteMat);
+  moteMesh.frustumCulled = false;
   root.add(moteMesh);
-  disposables.push(moteMat);
+  disposables.push(moteInst, moteMat);
 
   emitProgress(totalCount);
 
@@ -637,22 +654,7 @@ export async function buildFragmentsRidgeWorld(
     setQuality(overclock: boolean) {
       instGeo.instanceCount = overclock ? MAX_FIBERS : Math.round(MAX_FIBERS * 0.45);
       dewInst.instanceCount = overclock ? MAX_DEW : Math.round(MAX_DEW * 0.45);
-      moteMesh.count = overclock ? MAX_MOTES : Math.round(MAX_MOTES * 0.45);
-    },
-    tick(time: number) {
-      const count = moteMesh.count;
-      for (let i = 0; i < count; i++) {
-        const m = moteSeeds[i];
-        dummy.position.set(
-          m.x + Math.sin(time * 0.42 + m.ph) * 0.14,
-          m.y + Math.cos(time * 0.36 + m.ph * 1.3) * 0.12,
-          m.z + Math.sin(time * 0.31 + m.ph * 0.7) * 0.12
-        );
-        dummy.scale.setScalar(m.scl);
-        dummy.updateMatrix();
-        moteMesh.setMatrixAt(i, dummy.matrix);
-      }
-      moteMesh.instanceMatrix.needsUpdate = true;
+      moteInst.instanceCount = overclock ? MAX_MOTES : Math.round(MAX_MOTES * 0.45);
     },
   };
 }

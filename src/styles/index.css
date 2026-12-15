@@ -110,6 +110,7 @@ body,
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52);
+  contain: layout style;
 }
 
 .bk-glass-quiet {
@@ -118,6 +119,7 @@ body,
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
+  contain: layout style;
 }
 
 @keyframes bkPixelReveal {

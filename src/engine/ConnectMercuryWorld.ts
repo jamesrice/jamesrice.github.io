@@ -471,28 +471,48 @@ export async function buildConnectMercuryWorld(
     });
   }
 
-  // 420 crisp 3D chrome micro-beads floating around the outer magnetic field (depth-writing -> real bokeh!)
+  // 420 crisp 3D chrome micro-beads floating around the outer magnetic field (100% GPU TSL!)
   const microGeo = new THREE.IcosahedronGeometry(1.0, 1);
-  const microMesh = new THREE.InstancedMesh(microGeo, dropMat, MAX_SPARKS);
-  const dummy = new THREE.Object3D();
-  const microSeeds: Array<{ x: number; y: number; z: number; scl: number; ph: number }> = [];
+  const microInst = new THREE.InstancedBufferGeometry();
+  microInst.index = microGeo.index;
+  microInst.attributes.position = microGeo.attributes.position;
+  microInst.attributes.normal = microGeo.attributes.normal;
+  microInst.attributes.uv = microGeo.attributes.uv;
+  microInst.instanceCount = MAX_SPARKS;
+
+  const microHomeArr = new Float32Array(MAX_SPARKS * 3);
+  const microMetaArr = new Float32Array(MAX_SPARKS * 2); // scl, ph
   for (let i = 0; i < MAX_SPARKS; i++) {
     const theta = rng() * Math.PI * 2;
     const phi = Math.acos(2 * rng() - 1);
     const r = 1.95 + Math.pow(rng(), 0.75) * 1.85;
-    const x = Math.sin(phi) * Math.cos(theta) * r * 1.2;
-    const y = Math.cos(phi) * r * 0.9;
-    const z = Math.sin(phi) * Math.sin(theta) * r;
-    const scl = 0.006 + Math.pow(rng(), 2.2) * 0.018;
-    microSeeds.push({ x, y, z, scl, ph: theta * 2.0 + phi });
-    dummy.position.set(x, y, z);
-    dummy.scale.setScalar(scl);
-    dummy.updateMatrix();
-    microMesh.setMatrixAt(i, dummy.matrix);
+    microHomeArr[i * 3] = Math.sin(phi) * Math.cos(theta) * r * 1.2;
+    microHomeArr[i * 3 + 1] = Math.cos(phi) * r * 0.9;
+    microHomeArr[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+    microMetaArr[i * 2] = 0.006 + Math.pow(rng(), 2.2) * 0.018;
+    microMetaArr[i * 2 + 1] = theta * 2.0 + phi;
   }
-  microMesh.instanceMatrix.needsUpdate = true;
+  microInst.setAttribute('aMicroHome', new THREE.InstancedBufferAttribute(microHomeArr, 3));
+  microInst.setAttribute('aMicroMeta', new THREE.InstancedBufferAttribute(microMetaArr, 2));
+
+  const microMat = new THREE.MeshBasicNodeMaterial({ side: THREE.FrontSide });
+  microMat.positionNode = Fn(() => {
+    const home = attribute('aMicroHome', 'vec3');
+    const meta = attribute('aMicroMeta', 'vec2');
+    const ph = meta.y;
+    const drift = vec3(
+      sin(shared.uTime.mul(0.4).add(ph)).mul(0.12),
+      cos(shared.uTime.mul(0.35).add(ph)).mul(0.1),
+      sin(shared.uTime.mul(0.3).add(ph.mul(0.8))).mul(0.12)
+    );
+    return home.add(drift).add(positionLocal.mul(meta.x));
+  })();
+  microMat.colorNode = Fn(() => vec4(evaluateStudioChrome(normalWorld.normalize(), float(0.88)), 1.0))();
+
+  const microMesh = new THREE.Mesh(microInst, microMat);
+  microMesh.frustumCulled = false;
   root.add(microMesh);
-  disposables.push(microGeo);
+  disposables.push(microGeo, microInst, microMat);
 
   emitProgress(86, totalCount);
 
@@ -502,7 +522,7 @@ export async function buildConnectMercuryWorld(
     disposables,
     setQuality(overclock: boolean) {
       spikeInst.instanceCount = overclock ? MAX_SPIKES : Math.round(MAX_SPIKES * 0.45);
-      microMesh.count = overclock ? MAX_SPARKS : Math.round(MAX_SPARKS * 0.45);
+      microInst.instanceCount = overclock ? MAX_SPARKS : Math.round(MAX_SPARKS * 0.45);
     },
     tick(time: number) {
       // Gently counter-precess the chrome Möbius halo
@@ -523,20 +543,6 @@ export async function buildConnectMercuryWorld(
         d.mesh.position.set(x, y, z);
         d.mesh.rotation.set(a * 0.6, -a, d.tilt);
       }
-
-      const count = microMesh.count;
-      for (let i = 0; i < count; i++) {
-        const ms = microSeeds[i];
-        dummy.position.set(
-          ms.x + Math.sin(time * 0.4 + ms.ph) * 0.12,
-          ms.y + Math.cos(time * 0.35 + ms.ph) * 0.1,
-          ms.z + Math.sin(time * 0.3 + ms.ph * 0.8) * 0.12
-        );
-        dummy.scale.setScalar(ms.scl);
-        dummy.updateMatrix();
-        microMesh.setMatrixAt(i, dummy.matrix);
-      }
-      microMesh.instanceMatrix.needsUpdate = true;
     },
   };
 }

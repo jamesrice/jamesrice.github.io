@@ -1250,8 +1250,32 @@ export async function buildAbyssalJellyfishWorld(
   });
 
   // =========================================================================
-  // 7. 360 3D REFRACTIVE GLASS MICRO-BUBBLES (Writes Depth -> True Bokeh!)
+  // 7. 360 3D REFRACTIVE GLASS MICRO-BUBBLES (100% GPU TSL, Zero CPU Tick!)
   // =========================================================================
+  const bubInst = new THREE.InstancedBufferGeometry();
+  bubInst.index = beadGeo.index;
+  bubInst.attributes.position = beadGeo.attributes.position;
+  bubInst.attributes.normal = beadGeo.attributes.normal;
+  bubInst.attributes.uv = beadGeo.attributes.uv;
+  bubInst.instanceCount = MAX_BUBBLES;
+
+  const bubHomeArr = new Float32Array(MAX_BUBBLES * 3);
+  const bubMetaArr = new Float32Array(MAX_BUBBLES * 3); // scl, phase, speed
+  for (let i = 0; i < MAX_BUBBLES; i++) {
+    const a = rng() * Math.PI * 2;
+    const rad = 0.75 + rng() * 3.1;
+    const zBand = i % 3 === 0 ? 1.15 + rng() * 1.85 : -3.0 + rng() * 4.2;
+    bubHomeArr[i * 3] = jellyX + Math.cos(a) * rad;
+    bubHomeArr[i * 3 + 1] = -2.2 + rng() * 3.7;
+    bubHomeArr[i * 3 + 2] = zBand;
+    bubMetaArr[i * 3] = 0.006 + Math.pow(rng(), 2.2) * 0.022;
+    bubMetaArr[i * 3 + 1] = rng() * Math.PI * 2;
+    bubMetaArr[i * 3 + 2] = 0.4 + rng() * 0.5;
+  }
+  builtCount += MAX_BUBBLES;
+  bubInst.setAttribute('aBubHome', new THREE.InstancedBufferAttribute(bubHomeArr, 3));
+  bubInst.setAttribute('aBubMeta', new THREE.InstancedBufferAttribute(bubMetaArr, 3));
+
   const bubMat = new THREE.MeshPhysicalNodeMaterial({
     color: new THREE.Color('#dff6ff'),
     roughness: 0.04,
@@ -1260,27 +1284,17 @@ export async function buildAbyssalJellyfishWorld(
     clearcoatRoughness: 0.02,
     envMapIntensity: 2.2,
   });
-  const bubMesh = new THREE.InstancedMesh(beadGeo, bubMat, MAX_BUBBLES);
-  disposables.push(bubMat);
-
-  const dummy = new THREE.Object3D();
-  const bubSeeds: Array<{ x: number; y: number; z: number; scl: number; phase: number; speed: number }> = [];
-  for (let i = 0; i < MAX_BUBBLES; i++) {
-    const a = rng() * Math.PI * 2;
-    const rad = 0.75 + rng() * 3.1;
-    const zBand = i % 3 === 0 ? 1.15 + rng() * 1.85 : -3.0 + rng() * 4.2;
-    const x = jellyX + Math.cos(a) * rad;
-    const y = -2.2 + rng() * 3.7;
-    const scl = 0.006 + Math.pow(rng(), 2.2) * 0.022;
-    bubSeeds.push({ x, y, z: zBand, scl, phase: rng() * Math.PI * 2, speed: 0.4 + rng() * 0.5 });
-    dummy.position.set(x, y, zBand);
-    dummy.scale.setScalar(scl);
-    dummy.updateMatrix();
-    bubMesh.setMatrixAt(i, dummy.matrix);
-  }
-  builtCount += MAX_BUBBLES;
-  bubMesh.instanceMatrix.needsUpdate = true;
+  bubMat.positionNode = Fn(() => {
+    const home = attribute('aBubHome', 'vec3');
+    const meta = attribute('aBubMeta', 'vec3');
+    const ang = shared.uTime.mul(meta.z).add(meta.y);
+    const drift = vec3(sin(ang).mul(0.14), cos(ang.mul(0.85)).mul(0.18), sin(ang.add(1.3)).mul(0.1));
+    return home.add(drift).add(positionLocal.mul(meta.x));
+  })();
+  const bubMesh = new THREE.Mesh(bubInst, bubMat);
+  bubMesh.frustumCulled = false;
   root.add(bubMesh);
+  disposables.push(bubInst, bubMat);
   emitProgress(86);
 
   return {
@@ -1292,23 +1306,7 @@ export async function buildAbyssalJellyfishWorld(
       frillPearlInst.instanceCount = overclock ? MAX_FRILL_PEARLS : Math.round(MAX_FRILL_PEARLS * 0.42);
       papillaInst.instanceCount = overclock ? MAX_PAPILLAE : Math.round(MAX_PAPILLAE * 0.45);
       nemaInst.instanceCount = overclock ? MAX_NEMA_BEADS : Math.round(MAX_NEMA_BEADS * 0.42);
-      bubMesh.count = overclock ? MAX_BUBBLES : Math.round(MAX_BUBBLES * 0.45);
-    },
-    tick(time: number) {
-      const count = bubMesh.count;
-      for (let i = 0; i < count; i++) {
-        const b = bubSeeds[i];
-        const a = time * b.speed + b.phase;
-        dummy.position.set(
-          b.x + Math.sin(a) * 0.14,
-          b.y + Math.cos(a * 0.85) * 0.18,
-          b.z + Math.sin(a + 1.3) * 0.1
-        );
-        dummy.scale.setScalar(b.scl);
-        dummy.updateMatrix();
-        bubMesh.setMatrixAt(i, dummy.matrix);
-      }
-      bubMesh.instanceMatrix.needsUpdate = true;
+      bubInst.instanceCount = overclock ? MAX_BUBBLES : Math.round(MAX_BUBBLES * 0.45);
     },
   };
 }

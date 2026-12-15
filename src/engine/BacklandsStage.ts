@@ -728,11 +728,23 @@ export async function createBacklandsStage(options: {
   let orbitYaw = 0;
   let orbitPitch = 0;
 
+  let rectLeft = 0;
+  let rectTop = 0;
+  let rectW = Math.max(1, initW);
+  let rectH = Math.max(1, initH);
+  const syncContainerRect = () => {
+    const r = container.getBoundingClientRect();
+    rectLeft = r.left;
+    rectTop = r.top;
+    rectW = Math.max(1, r.width || window.innerWidth);
+    rectH = Math.max(1, r.height || window.innerHeight);
+  };
+  syncContainerRect();
+
   const onPointerMove = (e: PointerEvent) => {
     pointerActive = true;
-    const rect = container.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-    const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    const nx = ((e.clientX - rectLeft) / rectW) * 2 - 1;
+    const ny = -((e.clientY - rectTop) / rectH) * 2 + 1;
     pointerNdc.set(nx, ny);
 
     if (dragging && !draggingInteractable) {
@@ -751,9 +763,8 @@ export async function createBacklandsStage(options: {
 
   const onPointerDown = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, a, input, [data-ui-interactive="true"]')) return;
-    const rect = container.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-    const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    const nx = ((e.clientX - rectLeft) / rectW) * 2 - 1;
+    const ny = -((e.clientY - rectTop) / rectH) * 2 + 1;
     pointerNdc.set(nx, ny);
     pointerActive = true;
     raycaster.setFromCamera(pointerNdc, camera);
@@ -785,9 +796,8 @@ export async function createBacklandsStage(options: {
       const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
       if (moved < 8) {
         // Compute exact 3D click/touch world point for fluid ripples, bubble eruptions, & bio-sculpture pops
-        const rect = container.getBoundingClientRect();
-        const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+        const nx = ((e.clientX - rectLeft) / rectW) * 2 - 1;
+        const ny = -((e.clientY - rectTop) / rectH) * 2 + 1;
         pointerNdc.set(nx, ny);
         raycaster.setFromCamera(pointerNdc, camera);
         raycaster.ray.intersectPlane(dragPlane, pointerWorld);
@@ -819,8 +829,9 @@ export async function createBacklandsStage(options: {
   let lastH = initH;
   let lastDpr = maxDpr;
   const onResize = () => {
-    const w = Math.max(1, Math.round(container.clientWidth || window.innerWidth));
-    const h = Math.max(1, Math.round(container.clientHeight || window.innerHeight));
+    syncContainerRect();
+    const w = Math.max(1, Math.round(rectW));
+    const h = Math.max(1, Math.round(rectH));
     const dpr = inspectMode && overclockRig
       ? Math.min(window.devicePixelRatio || 1, 2)
       : Math.min(window.devicePixelRatio || 1, 1.25);
@@ -875,8 +886,8 @@ export async function createBacklandsStage(options: {
     pointerSmooth.x += (pointerNdc.x - pointerSmooth.x) * ease;
     pointerSmooth.y += (pointerNdc.y - pointerSmooth.y) * ease;
 
-    const vpW = container.clientWidth || window.innerWidth;
-    const vpH = Math.max(1, container.clientHeight || window.innerHeight);
+    const vpW = lastW;
+    const vpH = Math.max(1, lastH);
     const isMobile = isStackedViewport(vpW, vpH);
     const isCompactLandscape = !isMobile && (vpW < 1100 || vpH < 680);
     const preset = SPACE_PRESETS[currentChapter] ?? SPACE_PRESETS[0];
