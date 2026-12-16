@@ -392,7 +392,7 @@ export async function buildAbyssalJellyfishWorld(
   // =========================================================================
   // 1. SEAMLESS SPLIT-HORIZON WATER MENISCUS + OBLIQUE CAUSTIC LIGHT SHAFTS
   // =========================================================================
-  const waterGeo = new THREE.PlaneGeometry(36, 36, isMobile ? 90 : 140, isMobile ? 90 : 140);
+  const waterGeo = new THREE.PlaneGeometry(36, 36, isMobile ? 44 : 68, isMobile ? 44 : 68);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshBasicNodeMaterial({
     transparent: true,
@@ -550,8 +550,8 @@ export async function buildAbyssalJellyfishWorld(
   manubriumMesh.position.set(0, 0.46, 0);
   jellyRoot.add(manubriumMesh);
 
-  // Shared micro-pearl geometry
-  const beadGeo = new THREE.IcosahedronGeometry(1.0, isMobile ? 1 : 2);
+  // Shared micro-pearl geometry (Icosahedron(0/1) cuts >1.3M redundant micro-triangles vs detail=2!)
+  const beadGeo = new THREE.IcosahedronGeometry(1.0, isMobile ? 0 : 1);
   disposables.push(beadGeo);
 
   const gonadBeadInst = new THREE.InstancedBufferGeometry();
@@ -623,7 +623,7 @@ export async function buildAbyssalJellyfishWorld(
   emitProgress(28);
 
   // =========================================================================
-  // 3. FOUR VOLUMETRIC 3D PLEATED ORGANZA ORAL ARMS + 1,400 FRILL PEARLS
+  // 3. FOUR VOLUMETRIC 3D PLEATED ORGANZA ORAL ARMS (Merged into 1 Shader / 1 Draw Call!) + 1,400 FRILL PEARLS
   // =========================================================================
   const armSpecs = [
     { angle: 0.35, rad: 0.2, len: 2.02, width: 0.16, seed: 1.1 },
@@ -632,20 +632,68 @@ export async function buildAbyssalJellyfishWorld(
     { angle: 5.05, rad: 0.21, len: 2.15, width: 0.165, seed: 5.9 },
   ];
 
-  for (const spec of armSpecs) {
-    const rx = Math.cos(spec.angle) * spec.rad;
-    const rz = Math.sin(spec.angle) * spec.rad;
-    const sNode = float(spec.seed);
-    const armGeo = buildVolumetricOralArmGeometry(
-      spec.len,
-      spec.width,
-      isMobile ? 42 : 68,
-      isMobile ? 16 : 22,
-      spec.seed
-    );
+  {
+    const armGeos: Array<{ geo: THREE.BufferGeometry; rx: number; rz: number; seed: number }> = [];
+    let totalVerts = 0;
+    let totalIdx = 0;
+    for (const spec of armSpecs) {
+      const rx = Math.cos(spec.angle) * spec.rad;
+      const rz = Math.sin(spec.angle) * spec.rad;
+      const g = buildVolumetricOralArmGeometry(
+        spec.len,
+        spec.width,
+        isMobile ? 36 : 58,
+        isMobile ? 14 : 20,
+        spec.seed
+      );
+      totalVerts += g.attributes.position.count;
+      totalIdx += g.index ? g.index.count : 0;
+      armGeos.push({ geo: g, rx, rz, seed: spec.seed });
+    }
+
+    const mPos = new Float32Array(totalVerts * 3);
+    const mNorm = new Float32Array(totalVerts * 3);
+    const mUv = new Float32Array(totalVerts * 2);
+    const mMeta = new Float32Array(totalVerts * 3); // rx, rz, seed
+    const mIdx = new Uint32Array(totalIdx);
+
+    let vOff = 0;
+    let iOff = 0;
+    for (const entry of armGeos) {
+      const posArr = entry.geo.attributes.position.array as Float32Array;
+      const normArr = entry.geo.attributes.normal.array as Float32Array;
+      const uvArr = entry.geo.attributes.uv.array as Float32Array;
+      const vCount = entry.geo.attributes.position.count;
+      mPos.set(posArr, vOff * 3);
+      mNorm.set(normArr, vOff * 3);
+      mUv.set(uvArr, vOff * 2);
+      for (let k = 0; k < vCount; k++) {
+        const o = (vOff + k) * 3;
+        mMeta[o] = entry.rx;
+        mMeta[o + 1] = entry.rz;
+        mMeta[o + 2] = entry.seed;
+      }
+      if (entry.geo.index) {
+        const idxArr = entry.geo.index.array;
+        for (let k = 0; k < idxArr.length; k++) {
+          mIdx[iOff + k] = idxArr[k] + vOff;
+        }
+        iOff += idxArr.length;
+      }
+      vOff += vCount;
+      entry.geo.dispose();
+    }
+
+    const mergedArmGeo = new THREE.BufferGeometry();
+    mergedArmGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+    mergedArmGeo.setAttribute('normal', new THREE.BufferAttribute(mNorm, 3));
+    mergedArmGeo.setAttribute('uv', new THREE.BufferAttribute(mUv, 2));
+    mergedArmGeo.setAttribute('aArmMeta', new THREE.BufferAttribute(mMeta, 3));
+    mergedArmGeo.setIndex(new THREE.BufferAttribute(mIdx, 1));
 
     const armAlbedo = Fn(() => {
       const st = uv();
+      const sNode = attribute('aArmMeta', 'vec3').z;
       const act = evalTouchActivation(positionWorld);
       const viewDot = saturate(abs(dot(normalView, positionViewDirection)));
       const ph = st.y.mul(5.0).add(viewDot.mul(3.2)).add(shared.uTime.mul(0.8)).add(sNode);
@@ -676,7 +724,7 @@ export async function buildAbyssalJellyfishWorld(
       sssStrength: 0.85,
       wetness: 0.86,
       thicknessNode: smoothstep(float(0.0), float(0.9), uv().y).mul(0.65).add(0.35),
-      aoNode: abs(sin(uv().x.mul(12.566).add(uv().y.mul(7.5)).add(sNode))).mul(0.45).add(0.55),
+      aoNode: abs(sin(uv().x.mul(12.566).add(uv().y.mul(7.5)).add(attribute('aArmMeta', 'vec3').z))).mul(0.45).add(0.55),
       rimColor: new THREE.Color('#7ee8ff'),
       rimStrength: 0.52,
       roughness: 0.18,
@@ -685,22 +733,25 @@ export async function buildAbyssalJellyfishWorld(
     armMat.positionNode = Fn(() => {
       const p = positionLocal;
       const v = uv().y;
+      const meta = attribute('aArmMeta', 'vec3');
+      const sNode = meta.z;
       const swayX = sin(swimCycle.sub(v.mul(3.6)).add(sNode)).mul(0.22).mul(v);
       const swayZ = cos(swimCycle.sub(v.mul(3.1)).sub(sNode)).mul(0.18).mul(v);
       const bobY = sin(swimCycle.sub(0.65)).mul(0.085).add(shared.uPulse.mul(0.11));
 
-      const baseP = vec3(p.x.add(swayX), p.y.add(bobY), p.z.add(swayZ));
-      const worldApprox = baseP.add(vec3(jellyX + rx, jellyY - 0.04, rz));
+      const baseP = vec3(p.x.add(meta.x).add(swayX), p.y.add(bobY), p.z.add(meta.y).add(swayZ));
+      const worldApprox = baseP.add(vec3(jellyX, jellyY - 0.04, 0.0));
       const toPtr = worldApprox.sub(shared.uPointer);
       const d = max(length(toPtr), float(0.26));
       const push = toPtr.div(d).mul(exp(d.mul(d).mul(-0.65)).mul(v.mul(0.52)));
       return baseP.add(push);
     })();
 
-    const m = new THREE.Mesh(armGeo, armMat);
-    m.position.set(rx, -0.04, rz);
-    jellyRoot.add(m);
-    disposables.push(armGeo, armMat);
+    const mergedArmsMesh = new THREE.Mesh(mergedArmGeo, armMat);
+    mergedArmsMesh.position.set(0, -0.04, 0);
+    mergedArmsMesh.frustumCulled = false;
+    jellyRoot.add(mergedArmsMesh);
+    disposables.push(mergedArmGeo, armMat);
     await maybeYield();
   }
 
@@ -921,67 +972,91 @@ export async function buildAbyssalJellyfishWorld(
     });
   }
 
+  // Single GPU-instanced tentacle mesh (1 PBR shader + 1 draw call instead of 28 separate pipelines!)
+  const unitTentGeo = buildCylindricalTentacleGeometry(1.0, 1.0, isMobile ? 24 : 38, 6);
+  const tentInst = new THREE.InstancedBufferGeometry();
+  tentInst.index = unitTentGeo.index;
+  tentInst.attributes.position = unitTentGeo.attributes.position;
+  tentInst.attributes.normal = unitTentGeo.attributes.normal;
+  tentInst.attributes.uv = unitTentGeo.attributes.uv;
+  tentInst.instanceCount = TENTACLE_COUNT;
+
+  const tentRootArr = new Float32Array(TENTACLE_COUNT * 4); // rx, yRoot, rz, phi
+  const tentShapeArr = new Float32Array(TENTACLE_COUNT * 3); // len, baseR, phase
   for (let idx = 0; idx < tentacleSpecs.length; idx++) {
     const ts = tentacleSpecs[idx];
-    const tGeo = buildCylindricalTentacleGeometry(ts.len, ts.baseR, isMobile ? 28 : 42, 6);
-    const phiNode = float(ts.phi);
-    const phsNode = float(ts.phase);
-    const yRootNode = float(ts.yRoot);
     const rx = Math.cos(ts.phi) * ts.rRoot;
     const rz = Math.sin(ts.phi) * ts.rRoot;
+    tentRootArr[idx * 4] = rx;
+    tentRootArr[idx * 4 + 1] = ts.yRoot;
+    tentRootArr[idx * 4 + 2] = rz;
+    tentRootArr[idx * 4 + 3] = ts.phi;
 
-    const tMat = createPorcelainMaterial({
-      albedoNode: Fn(() => {
-        const v = uv().y;
-        const act = evalTouchActivation(positionWorld);
-        const ph = v.mul(6.0).add(shared.uTime.mul(0.8)).add(phsNode);
-        const prism = vec3(
-          cos(ph).mul(0.5).add(0.5),
-          cos(ph.add(2.094)).mul(0.5).add(0.5),
-          cos(ph.add(4.188)).mul(0.5).add(0.5)
-        );
-        const silk = mix(vec3(0.95, 0.98, 1.0), vec3(0.62, 0.88, 0.98), v);
-        return mix(silk, prism, float(0.12).add(act.mul(0.75)));
-      })(),
-      sssColor: new THREE.Color('#56d8ff'),
-      sssStrength: 0.9,
-      wetness: 0.94,
-      thicknessNode: float(0.85),
-      rimColor: new THREE.Color('#ffffff'),
-      rimStrength: 0.45,
-      roughness: 0.14,
-    });
-
-    tMat.positionNode = Fn(() => {
-      const p = positionLocal;
-      const v = uv().y;
-      const contract = sin(swimCycle.sub(1.9)).mul(0.12).add(shared.uPulse.mul(0.16));
-      const rootScale = float(1.0).sub(contract);
-      const bob = sin(swimCycle.sub(0.6)).mul(0.085).add(shared.uPulse.mul(0.11));
-
-      const swayX = sin(swimCycle.sub(v.mul(4.2)).add(phsNode)).mul(0.26).mul(v);
-      const swayZ = cos(swimCycle.sub(v.mul(3.6)).sub(phsNode)).mul(0.22).mul(v);
-      const flareOut = cos(phiNode).mul(v.mul(0.14));
-      const flareOutZ = sin(phiNode).mul(v.mul(0.14));
-
-      const px = p.x.add(float(rx).mul(rootScale)).add(swayX).add(flareOut);
-      const py = p.y.add(yRootNode).add(bob);
-      const pz = p.z.add(float(rz).mul(rootScale)).add(swayZ).add(flareOutZ);
-      const pos = vec3(px, py, pz);
-
-      const worldP = pos.add(vec3(jellyX, jellyY, 0.0));
-      const toPtr = worldP.sub(shared.uPointer);
-      const d = max(length(toPtr), float(0.24));
-      const wake = toPtr.div(d).mul(exp(d.mul(d).mul(-0.62)).mul(v.mul(0.65)));
-      return pos.add(wake);
-    })();
-
-    const tMesh = new THREE.Mesh(tGeo, tMat);
-    tMesh.frustumCulled = false;
-    jellyRoot.add(tMesh);
-    disposables.push(tGeo, tMat);
-    if (idx % 7 === 6) await maybeYield();
+    tentShapeArr[idx * 3] = ts.len;
+    tentShapeArr[idx * 3 + 1] = ts.baseR;
+    tentShapeArr[idx * 3 + 2] = ts.phase;
   }
+  tentInst.setAttribute('aTentRoot', new THREE.InstancedBufferAttribute(tentRootArr, 4));
+  tentInst.setAttribute('aTentShape', new THREE.InstancedBufferAttribute(tentShapeArr, 3));
+
+  const tMat = createPorcelainMaterial({
+    albedoNode: Fn(() => {
+      const v = uv().y;
+      const phsNode = attribute('aTentShape', 'vec3').z;
+      const act = evalTouchActivation(positionWorld);
+      const ph = v.mul(6.0).add(shared.uTime.mul(0.8)).add(phsNode);
+      const prism = vec3(
+        cos(ph).mul(0.5).add(0.5),
+        cos(ph.add(2.094)).mul(0.5).add(0.5),
+        cos(ph.add(4.188)).mul(0.5).add(0.5)
+      );
+      const silk = mix(vec3(0.95, 0.98, 1.0), vec3(0.62, 0.88, 0.98), v);
+      return mix(silk, prism, float(0.12).add(act.mul(0.75)));
+    })(),
+    sssColor: new THREE.Color('#56d8ff'),
+    sssStrength: 0.9,
+    wetness: 0.94,
+    thicknessNode: float(0.85),
+    rimColor: new THREE.Color('#ffffff'),
+    rimStrength: 0.45,
+    roughness: 0.14,
+  });
+
+  tMat.positionNode = Fn(() => {
+    const p = positionLocal;
+    const v = uv().y;
+    const rootA = attribute('aTentRoot', 'vec4'); // rx, yRoot, rz, phi
+    const shape = attribute('aTentShape', 'vec3'); // len, baseR, phase
+    const phiNode = rootA.w;
+    const phsNode = shape.z;
+
+    const scaledP = vec3(p.x.mul(shape.y), p.y.mul(shape.x), p.z.mul(shape.y));
+    const contract = sin(swimCycle.sub(1.9)).mul(0.12).add(shared.uPulse.mul(0.16));
+    const rootScale = float(1.0).sub(contract);
+    const bob = sin(swimCycle.sub(0.6)).mul(0.085).add(shared.uPulse.mul(0.11));
+
+    const swayX = sin(swimCycle.sub(v.mul(4.2)).add(phsNode)).mul(0.26).mul(v);
+    const swayZ = cos(swimCycle.sub(v.mul(3.6)).sub(phsNode)).mul(0.22).mul(v);
+    const flareOut = cos(phiNode).mul(v.mul(0.14));
+    const flareOutZ = sin(phiNode).mul(v.mul(0.14));
+
+    const px = scaledP.x.add(rootA.x.mul(rootScale)).add(swayX).add(flareOut);
+    const py = scaledP.y.add(rootA.y).add(bob);
+    const pz = scaledP.z.add(rootA.z.mul(rootScale)).add(swayZ).add(flareOutZ);
+    const pos = vec3(px, py, pz);
+
+    const worldP = pos.add(vec3(jellyX, jellyY, 0.0));
+    const toPtr = worldP.sub(shared.uPointer);
+    const d = max(length(toPtr), float(0.24));
+    const wake = toPtr.div(d).mul(exp(d.mul(d).mul(-0.62)).mul(v.mul(0.65)));
+    return pos.add(wake);
+  })();
+
+  const tentMesh = new THREE.Mesh(tentInst, tMat);
+  tentMesh.frustumCulled = false;
+  jellyRoot.add(tentMesh);
+  disposables.push(unitTentGeo, tentInst, tMat);
+  await maybeYield();
 
   const nemaInst = new THREE.InstancedBufferGeometry();
   nemaInst.index = beadGeo.index;
@@ -1215,9 +1290,10 @@ export async function buildAbyssalJellyfishWorld(
     mesh.frustumCulled = false;
     jellyRoot.add(mesh);
     disposables.push(geo, mat);
+    return mesh;
   };
 
-  buildGlassBellLayer({
+  const innerGlassBell = buildGlassBellLayer({
     radius: 1.02,
     height: 0.9,
     scallops: 12,
@@ -1302,11 +1378,14 @@ export async function buildAbyssalJellyfishWorld(
     elementCount: totalCount,
     disposables,
     setQuality(overclock: boolean) {
-      gonadBeadInst.instanceCount = overclock ? MAX_GONAD_BEADS : Math.round(MAX_GONAD_BEADS * 0.45);
-      frillPearlInst.instanceCount = overclock ? MAX_FRILL_PEARLS : Math.round(MAX_FRILL_PEARLS * 0.42);
-      papillaInst.instanceCount = overclock ? MAX_PAPILLAE : Math.round(MAX_PAPILLAE * 0.45);
-      nemaInst.instanceCount = overclock ? MAX_NEMA_BEADS : Math.round(MAX_NEMA_BEADS * 0.42);
-      bubInst.instanceCount = overclock ? MAX_BUBBLES : Math.round(MAX_BUBBLES * 0.45);
+      // Ghost trims overdraw & micro-instances (~32% density + single outer glass bell); Overclock unlocks 100% + both bells!
+      innerGlassBell.visible = overclock;
+      tentInst.instanceCount = overclock ? TENTACLE_COUNT : Math.max(10, Math.round(TENTACLE_COUNT * 0.58));
+      gonadBeadInst.instanceCount = overclock ? MAX_GONAD_BEADS : Math.round(MAX_GONAD_BEADS * 0.34);
+      frillPearlInst.instanceCount = overclock ? MAX_FRILL_PEARLS : Math.round(MAX_FRILL_PEARLS * 0.32);
+      papillaInst.instanceCount = overclock ? MAX_PAPILLAE : Math.round(MAX_PAPILLAE * 0.34);
+      nemaInst.instanceCount = overclock ? MAX_NEMA_BEADS : Math.round(MAX_NEMA_BEADS * 0.32);
+      bubInst.instanceCount = overclock ? MAX_BUBBLES : Math.round(MAX_BUBBLES * 0.35);
     },
   };
 }

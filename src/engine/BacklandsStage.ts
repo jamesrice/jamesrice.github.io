@@ -15,7 +15,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { type WorldBuildProgress, yieldToMain } from './asyncBuild';
+import { type WorldBuildProgress, yieldToPaint } from './asyncBuild';
 import { type BioSculptureSoundHooks } from './BioSculptureWorld';
 import { createLivingWorlds, type LivingWorldsHandle } from './LivingWorlds';
 import { createBacklandsPostPipeline, type PostPipelineHandle } from './tslCore';
@@ -426,14 +426,17 @@ export async function createBacklandsStage(options: {
 
   await renderer.init();
 
-  // Ghost mode is site-wide default (1.25x DPR max) for instant load & smooth 60fps;
-  // Overclock (2.0x Retina DPR + max specimen density) is unlocked exclusively inside Inspect Mode!
-  const maxDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+  const isStackedViewport = (w: number, h: number) => w < 740 || w / Math.max(1, h) < 1.12;
+  const initW = container.clientWidth || window.innerWidth;
+  const initH = Math.max(1, container.clientHeight || window.innerHeight);
+  const initIsMobile = isStackedViewport(initW, initH);
+
+  // Ghost mode is site-wide default (1.0x mobile / 1.15x desktop DPR, zero bloom overhead) for silky 60fps;
+  // Overclock (up to 2.0x Retina DPR + HDR Bloom + 100% density) is toggleable globally from the header!
+  const initDprCap = initIsMobile ? 1.0 : 1.15;
+  const maxDpr = Math.min(window.devicePixelRatio || 1, initDprCap);
   renderer.setPixelRatio(maxDpr);
-  renderer.setSize(
-    container.clientWidth || window.innerWidth,
-    container.clientHeight || window.innerHeight
-  );
+  renderer.setSize(initW, initH);
 
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
@@ -446,11 +449,6 @@ export async function createBacklandsStage(options: {
   const envTex = buildStudioEnvironment(renderer);
   scene.environment = envTex;
   scene.environmentIntensity = 0.95;
-
-  const isStackedViewport = (w: number, h: number) => w < 740 || w / Math.max(1, h) < 1.12;
-  const initW = container.clientWidth || window.innerWidth;
-  const initH = Math.max(1, container.clientHeight || window.innerHeight);
-  const initIsMobile = isStackedViewport(initW, initH);
 
   const camera = new THREE.PerspectiveCamera(
     36,
@@ -540,6 +538,9 @@ export async function createBacklandsStage(options: {
   let frames = 0;
   let fpsTimer = 0;
   let currentFps = 60;
+  let adaptiveDprScale = 1.0;
+  let lowFpsStreak = 0;
+  let highFpsStreak = 0;
 
   const emitTelemetry = (countOverride?: number) => {
     onTelemetry?.({
@@ -552,11 +553,16 @@ export async function createBacklandsStage(options: {
     });
   };
 
-  const applyRigDpr = () => {
+  const computeTargetDpr = (w: number, h: number) => {
     const base = window.devicePixelRatio || 1;
-    const effectiveOverclock = inspectMode && overclockRig;
-    const targetDpr = effectiveOverclock ? Math.min(base, 2) : Math.min(base, 1.25);
-    if (targetDpr !== lastDpr) {
+    const stacked = isStackedViewport(w, h);
+    const cap = overclockRig ? (stacked ? 1.5 : 2.0) : stacked ? 1.0 : 1.15;
+    return Math.max(0.65, Math.round(Math.min(base, cap) * adaptiveDprScale * 100) / 100);
+  };
+
+  const applyRigDpr = () => {
+    const targetDpr = computeTargetDpr(lastW, lastH);
+    if (Math.abs(targetDpr - lastDpr) >= 0.02) {
       lastDpr = targetDpr;
       renderer.setPixelRatio(targetDpr);
       renderer.setSize(lastW, lastH);
@@ -582,13 +588,13 @@ export async function createBacklandsStage(options: {
       // Precompile WebGPU/WGSL pipelines asynchronously while the wireframe keeps spinning smoothly!
       const totalElems = livingWorlds.getElementCount(chapterIdx);
       curBuildProgress = {
-        percent: 92,
+        percent: 82,
         current: totalElems,
         total: totalElems,
         phase: 'shaders',
       };
       emitTelemetry();
-      await yieldToMain();
+      await yieldToPaint();
       if (isCancelled()) return;
 
       const worldRoot = livingWorlds.getWorldRoot(chapterIdx);
@@ -612,12 +618,12 @@ export async function createBacklandsStage(options: {
       }
 
       curBuildProgress = {
-        percent: 100,
+        percent: 95,
         current: totalElems,
         total: totalElems,
-        phase: 'ready',
+        phase: 'warmup',
       };
-      warmupFramesRemaining = 2;
+      warmupFramesRemaining = 4;
       emitTelemetry();
     })();
   };
@@ -832,10 +838,8 @@ export async function createBacklandsStage(options: {
     syncContainerRect();
     const w = Math.max(1, Math.round(rectW));
     const h = Math.max(1, Math.round(rectH));
-    const dpr = inspectMode && overclockRig
-      ? Math.min(window.devicePixelRatio || 1, 2)
-      : Math.min(window.devicePixelRatio || 1, 1.25);
-    if (w === lastW && h === lastH && dpr === lastDpr) return;
+    const dpr = computeTargetDpr(w, h);
+    if (w === lastW && h === lastH && Math.abs(dpr - lastDpr) < 0.02) return;
     lastW = w;
     lastH = h;
     lastDpr = dpr;
@@ -880,6 +884,30 @@ export async function createBacklandsStage(options: {
       currentFps = Math.round(frames / fpsTimer);
       frames = 0;
       fpsTimer = 0;
+
+      // Silent adaptive FPS governor: if sustained FPS dips below 38 on any device, smoothly step DPR down
+      if (worldReady && warmupFramesRemaining === 0) {
+        if (currentFps < 38) {
+          lowFpsStreak++;
+          highFpsStreak = 0;
+          if (lowFpsStreak >= 2 && adaptiveDprScale > 0.68) {
+            adaptiveDprScale = adaptiveDprScale > 0.85 ? 0.82 : 0.68;
+            lowFpsStreak = 0;
+            applyRigDpr();
+          }
+        } else if (currentFps >= 55) {
+          highFpsStreak++;
+          lowFpsStreak = 0;
+          if (highFpsStreak >= 4 && adaptiveDprScale < 1.0) {
+            adaptiveDprScale = adaptiveDprScale < 0.8 ? 0.82 : 1.0;
+            highFpsStreak = 0;
+            applyRigDpr();
+          }
+        } else {
+          lowFpsStreak = 0;
+          highFpsStreak = 0;
+        }
+      }
     }
 
     const ease = 1 - Math.exp(-dt * 5.0);
@@ -901,9 +929,12 @@ export async function createBacklandsStage(options: {
     curGrain += (preset.grain - curGrain) * lightEase;
     post.setSpaceParams(curBloom, curAberration, curGrain);
 
-    // Dual-path Optics: fastPipeline runs ZERO DoF passes in Ghost/CV reading mode;
-    // lazy opticsPipeline engages 80-sample Vogel-disc bokeh strictly when Inspect Mode + Optics is ON!
-    const useOptics = inspectMode && opticsEnabled;
+    // Tri-path render pipeline:
+    //  - Ghost: Direct single-pass ACES render (zero HDR bloom or DoF overhead!)
+    //  - Overclock: Full selective HDR Bloom + Chromatic Aberration + Film Grain
+    //  - Overclock + Inspect Optics: Full 80-sample Vogel-disc Macro Bokeh DoF + HDR Bloom
+    post.setPostEnabled(overclockRig);
+    const useOptics = overclockRig && inspectMode && opticsEnabled;
     const focusDist = Math.max(2.0, camera.position.length() - 0.55);
     const bokehScale = overclockRig ? 3.2 : 2.2;
     post.setOpticsParams(useOptics, focusDist, 2.75, bokehScale);
@@ -1005,7 +1036,30 @@ export async function createBacklandsStage(options: {
 
     if (warmupFramesRemaining > 0) {
       warmupFramesRemaining--;
-      if (warmupFramesRemaining === 0 && !forceProxy && livingWorlds.isWorldBuilt(currentChapter)) {
+      const totalElems = livingWorlds.getElementCount(currentChapter);
+      if (warmupFramesRemaining > 1) {
+        curBuildProgress = {
+          percent: Math.min(99, 95 + (4 - warmupFramesRemaining) * 2),
+          current: totalElems,
+          total: totalElems,
+          phase: 'warmup',
+        };
+        emitTelemetry();
+      } else if (warmupFramesRemaining === 1) {
+        curBuildProgress = {
+          percent: 100,
+          current: totalElems,
+          total: totalElems,
+          phase: 'ready',
+        };
+        emitTelemetry();
+      } else if (warmupFramesRemaining === 0 && !forceProxy && livingWorlds.isWorldBuilt(currentChapter)) {
+        curBuildProgress = {
+          percent: 100,
+          current: totalElems,
+          total: totalElems,
+          phase: 'ready',
+        };
         worldReady = true;
         emitTelemetry();
       }
@@ -1081,12 +1135,7 @@ export async function createBacklandsStage(options: {
     },
     setInspectMode(inspect: boolean) {
       inspectMode = inspect;
-      if (!inspect) {
-        // Exiting Inspect Mode always restores Ghost default so browsing stays lean & instant!
-        overclockRig = false;
-      }
       applyRigDpr();
-      livingWorlds.setQuality(inspect && overclockRig);
       if (inspect && !textReadyForChapter) {
         textReadyForChapter = true;
         cursorLightReady = true;
@@ -1103,9 +1152,13 @@ export async function createBacklandsStage(options: {
       opticsEnabled = enabled;
     },
     setRigMode(overclock: boolean) {
-      overclockRig = inspectMode ? overclock : false;
+      overclockRig = overclock;
+      adaptiveDprScale = 1.0;
+      lowFpsStreak = 0;
+      highFpsStreak = 0;
+      post.setPostEnabled(overclock);
       applyRigDpr();
-      livingWorlds.setQuality(inspectMode && overclockRig);
+      livingWorlds.setQuality(overclock);
     },
     triggerPulse() {
       livingWorlds.triggerPulse();

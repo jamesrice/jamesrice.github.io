@@ -652,9 +652,9 @@ export async function buildFragmentsRidgeWorld(
     elementCount: totalCount,
     disposables,
     setQuality(overclock: boolean) {
-      instGeo.instanceCount = overclock ? MAX_FIBERS : Math.round(MAX_FIBERS * 0.45);
-      dewInst.instanceCount = overclock ? MAX_DEW : Math.round(MAX_DEW * 0.45);
-      moteInst.instanceCount = overclock ? MAX_MOTES : Math.round(MAX_MOTES * 0.45);
+      instGeo.instanceCount = overclock ? MAX_FIBERS : Math.round(MAX_FIBERS * 0.32);
+      dewInst.instanceCount = overclock ? MAX_DEW : Math.round(MAX_DEW * 0.32);
+      moteInst.instanceCount = overclock ? MAX_MOTES : Math.round(MAX_MOTES * 0.32);
     },
   };
 }

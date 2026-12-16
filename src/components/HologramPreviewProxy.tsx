@@ -739,6 +739,7 @@ export function HologramPreviewProxy({
     let elapsed = 0;
     let opacity = 0.05;
     let dissolveTimer = 0;
+    let displayPct = Math.max(2, progressRef.current?.percent ?? 4);
 
     const tick = (nowMs: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) / 1000));
@@ -999,21 +1000,54 @@ export function HologramPreviewProxy({
       ctx.fillStyle = scanGrad;
       ctx.fillRect(stageX - scanW * 0.5, scanY, scanW, 1.5);
 
-      // 7. Live synthesis counter right beneath the holographic wireframe so visitors always see active progress
+      // 7. Live synthesis counter right beneath the holographic wireframe so visitors always see active, honest progress
       const prog = progressRef.current;
-      if (prog && isVisible) {
+      if (prog) {
         ctx.globalCompositeOperation = 'source-over';
-        const pct = Math.max(0, Math.min(100, Math.round(prog.percent)));
+        const targetPct = isVisible ? Math.max(0, Math.min(100, prog.percent)) : 100;
+        // Bounded sub-phase drift ceilings so long async phases (chunk fetch / WGSL shader compile) feel visibly alive without faking completion
+        const phaseCeiling =
+          !isVisible || prog.phase === 'ready'
+            ? 100
+            : prog.phase === 'warmup'
+              ? 99
+              : prog.phase === 'shaders'
+                ? 94
+                : prog.phase === 'geometry'
+                  ? Math.min(80, Math.max(targetPct + 4, 30))
+                  : prog.phase === 'loading'
+                    ? 23
+                    : 11;
+
+        if (targetPct > displayPct) {
+          // Catch up briskly to real reported progress
+          const catchupRate = !isVisible || prog.phase === 'ready' ? 18.0 : 9.5;
+          displayPct += (targetPct - displayPct) * (1 - Math.exp(-dt * catchupRate));
+          if (targetPct - displayPct < 0.35) displayPct = targetPct;
+        } else if (isVisible && displayPct < phaseCeiling) {
+          // Gentle asymptotic creep toward current phase ceiling while waiting on async I/O or GPU shader compilation
+          const creepRate = prog.phase === 'shaders' ? 0.55 : prog.phase === 'loading' ? 0.85 : 0.45;
+          displayPct += (phaseCeiling - displayPct) * (1 - Math.exp(-dt * creepRate));
+        }
+
+        const pct = Math.max(0, Math.min(100, Math.round(displayPct)));
         const countStr =
-          prog.phase === 'shaders'
-            ? `${String(pct).padStart(2, '0')}%  ·  COMPILING`
-            : prog.total > 100
-              ? `${String(pct).padStart(2, '0')}%  ·  ${prog.current.toLocaleString()} / ${prog.total.toLocaleString()}`
-              : `${String(pct).padStart(2, '0')}%  ·  INITIALIZING`;
+          !isVisible || prog.phase === 'ready'
+            ? `100%  ·  READY`
+            : prog.phase === 'warmup'
+              ? `${String(pct).padStart(2, '0')}%  ·  WARMING PIPELINE`
+              : prog.phase === 'shaders'
+                ? `${String(pct).padStart(2, '0')}%  ·  COMPILING SHADERS`
+                : prog.phase === 'loading'
+                  ? `${String(pct).padStart(2, '0')}%  ·  LOADING SCENE`
+                  : prog.phase === 'geometry' && prog.total > 100
+                    ? `${String(pct).padStart(2, '0')}%  ·  SYNTHESIZING ${prog.current.toLocaleString()} / ${prog.total.toLocaleString()}`
+                    : `${String(pct).padStart(2, '0')}%  ·  INITIALIZING`;
 
         const pillY = Math.min(h - 92, stageY + unitScale * 1.38);
-        const barW = 148;
+        const barW = 168;
         const barX = stageX - barW * 0.5;
+        const fillW = (barW * Math.min(100, displayPct)) / 100;
 
         // Hairline progress track
         ctx.globalAlpha = opacity * 0.24;
@@ -1021,16 +1055,28 @@ export function HologramPreviewProxy({
         ctx.fillRect(barX, pillY, barW, 2);
 
         // Bio-Neon Chartreuse live fill
-        ctx.globalAlpha = opacity * 0.92;
+        ctx.globalAlpha = opacity * 0.94;
         ctx.fillStyle = '#aaf714';
-        ctx.fillRect(barX, pillY, (barW * pct) / 100, 2);
+        ctx.fillRect(barX, pillY, fillW, 2);
+
+        // Subtle traveling specular pulse inside the filled bar while active so it feels alive
+        if (isVisible && pct < 100 && fillW > 10) {
+          const pulsePos = ((elapsed * 1.15) % 1) * fillW;
+          const pulseGrad = ctx.createLinearGradient(barX + pulsePos - 18, pillY, barX + pulsePos + 18, pillY);
+          pulseGrad.addColorStop(0, 'rgba(255,255,255,0)');
+          pulseGrad.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+          pulseGrad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = pulseGrad;
+          ctx.globalAlpha = opacity * 0.85;
+          ctx.fillRect(barX, pillY, fillW, 2);
+        }
 
         // Tabular monospace live counter label
         ctx.font = "500 10.5px 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillStyle = '#d6e2d9';
-        ctx.globalAlpha = opacity * 0.85;
+        ctx.globalAlpha = opacity * 0.88;
         ctx.fillText(countStr, stageX, pillY + 8);
       }
 

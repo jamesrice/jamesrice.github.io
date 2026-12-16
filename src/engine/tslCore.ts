@@ -62,6 +62,7 @@ export const curlFlow = /*@__PURE__*/ Fn(([p]: [THREE.Node<'vec3'>]) => {
 
 export interface PostPipelineHandle {
   render: () => void;
+  setPostEnabled: (enabled: boolean) => void;
   setSpaceParams: (bloomStrength: number, aberration: number, grainAmount?: number) => void;
   setOpticsParams: (enabled: boolean, focusDistance: number, focalLength: number, bokehScale: number) => void;
   stepFrame: () => void;
@@ -69,9 +70,11 @@ export interface PostPipelineHandle {
 }
 
 /**
- * Dual-path WebGPU HDR post-processing pipeline:
- *  - Default `fastPipeline`: Zero DoF GPU cost or shader compile overhead during Ghost / CV browsing.
- *  - Lazy `opticsPipeline`: Built strictly on demand when Inspect Mode Optics (80-sample Vogel DoF) is engaged.
+ * Tri-path WebGPU rendering pipeline:
+ *  - Ghost Direct Path (`postEnabled = false`): Zero offscreen render targets or multi-pass HDR bloom —
+ *    renders straight to canvas with ACES tone mapping for maximum 60fps battery/device performance.
+ *  - Overclock HDR Path (`postEnabled = true`): Lazily builds selective HDR Bloom + chromatic aberration + grain.
+ *  - Inspect Optics Path (`postEnabled = true, opticsActive = true`): Lazily engages 80-sample Vogel DoF.
  */
 export function createBacklandsPostPipeline(
   renderer: THREE.WebGPURenderer,
@@ -88,7 +91,11 @@ export function createBacklandsPostPipeline(
   const uBokehScale = uniform(3.0);
 
   let curBloomStrength = 0.32;
+  let postEnabled = false;
   let opticsActive = false;
+
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
 
   const buildGradedChain = (
     baseTex: THREE.TextureNode,
@@ -120,15 +127,24 @@ export function createBacklandsPostPipeline(
     })();
   };
 
-  // 1. Zero-DoF Fast Pipeline (used by default on load & Ghost reading mode!)
-  const fastPipeline = new THREE.RenderPipeline(renderer);
-  const fastScenePass = pass(scene, camera);
-  const fastSceneTex = convertToTexture(fastScenePass.getTextureNode('output'));
-  const fastBloomPass = bloom(fastSceneTex, curBloomStrength, 0.68, 0.78);
-  fastPipeline.outputColorTransform = false;
-  fastPipeline.outputNode = buildGradedChain(fastSceneTex, fastBloomPass.getTextureNode());
+  // 1. Lazy Overclock HDR Bloom Pipeline (built ONLY when Overclock is enabled!)
+  let fastPipeline: THREE.RenderPipeline | null = null;
+  let fastBloomPass: ReturnType<typeof bloom> | null = null;
 
-  // 2. Lazy Macro Bokeh Optics Pipeline (built ONLY when Inspect Mode Optics is turned ON)
+  const ensureFastPipeline = () => {
+    if (fastPipeline) return fastPipeline;
+    const pipe = new THREE.RenderPipeline(renderer);
+    const sPass = pass(scene, camera);
+    const sTex = convertToTexture(sPass.getTextureNode('output'));
+    const bPass = bloom(sTex, curBloomStrength, 0.68, 0.78);
+    pipe.outputColorTransform = false;
+    pipe.outputNode = buildGradedChain(sTex, bPass.getTextureNode());
+    fastPipeline = pipe;
+    fastBloomPass = bPass;
+    return pipe;
+  };
+
+  // 2. Lazy Macro Bokeh Optics Pipeline (built ONLY when Overclock + Inspect Optics is ON)
   let opticsPipeline: THREE.RenderPipeline | null = null;
   let opticsBloomPass: ReturnType<typeof bloom> | null = null;
 
@@ -149,15 +165,20 @@ export function createBacklandsPostPipeline(
 
   return {
     render() {
-      if (opticsActive) {
+      if (!postEnabled) {
+        renderer.render(scene, camera);
+      } else if (opticsActive) {
         ensureOpticsPipeline().render();
       } else {
-        fastPipeline.render();
+        ensureFastPipeline().render();
       }
+    },
+    setPostEnabled(enabled: boolean) {
+      postEnabled = enabled;
     },
     setSpaceParams(bloomStrength: number, aberration: number, grainAmount = 0.022) {
       curBloomStrength = bloomStrength;
-      fastBloomPass.strength.value = bloomStrength;
+      if (fastBloomPass) fastBloomPass.strength.value = bloomStrength;
       if (opticsBloomPass) opticsBloomPass.strength.value = bloomStrength;
       uAberration.value = aberration;
       uGrain.value = grainAmount;
@@ -172,7 +193,7 @@ export function createBacklandsPostPipeline(
       uFrame.value = (uFrame.value + 1) % 4096;
     },
     dispose() {
-      fastPipeline.dispose();
+      fastPipeline?.dispose();
       opticsPipeline?.dispose();
     },
   };

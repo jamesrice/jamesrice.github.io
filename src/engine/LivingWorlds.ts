@@ -21,7 +21,7 @@ import {
   vec4,
 } from 'three/tsl';
 import type { BuiltWorldEntry, SharedWorldUniforms } from './AbyssalJellyfishWorld';
-import { createSliceYielder, yieldToMain, type WorldBuildProgressCallback } from './asyncBuild';
+import { createSliceYielder, yieldToPaint, type WorldBuildProgress, type WorldBuildProgressCallback } from './asyncBuild';
 import type {
   BioSculptureHandle,
   BioSculptureSoundHooks,
@@ -356,7 +356,7 @@ async function buildWorld04ChromaticEcho(
     elementCount: count,
     disposables,
     setQuality(overclock: boolean) {
-      splats.instGeo.instanceCount = overclock ? splats.maxCount : Math.round(splats.maxCount * 0.45);
+      splats.instGeo.instanceCount = overclock ? splats.maxCount : Math.round(splats.maxCount * 0.32);
     },
   };
 }
@@ -419,19 +419,40 @@ export function createLivingWorlds(
     if (existing) return existing;
 
     const buildPromise = (async (): Promise<boolean> => {
-      onProgress?.({ percent: 8, current: 0, total: 100, phase: 'boot' });
-      await yieldToMain();
+      let highWater = 10;
+      const emitMonotonic = (p: WorldBuildProgress) => {
+        const clamped = Math.max(highWater, Math.min(100, Math.round(p.percent)));
+        highWater = clamped;
+        onProgress?.({ ...p, percent: clamped });
+      };
+
+      const mappedGeometryProgress: WorldBuildProgressCallback = (p) => {
+        const norm = Math.max(0, Math.min(1, p.percent / 86));
+        const mappedPct = 24 + norm * 54; // 24%..78%
+        emitMonotonic({
+          percent: mappedPct,
+          current: p.current,
+          total: p.total,
+          phase: 'geometry',
+        });
+      };
+
+      emitMonotonic({ percent: 12, current: 0, total: 100, phase: 'loading' });
+      await yieldToPaint();
       if (disposed || isCancelled?.()) return false;
 
       let created: BuiltWorldEntry;
       if (idx === 0) {
         const mod = await import('./IdentityRelicWorld');
         if (disposed || isCancelled?.()) return false;
+        emitMonotonic({ percent: 24, current: 0, total: 100, phase: 'geometry' });
+        await yieldToPaint();
+        if (disposed || isCancelled?.()) return false;
         identityWorld = await mod.createIdentityRelicWorld(
           isMobile,
           isWebGPU,
           bioSoundHooks,
-          onProgress,
+          mappedGeometryProgress,
           () => disposed || Boolean(isCancelled?.())
         );
         created = {
@@ -443,17 +464,36 @@ export function createLivingWorlds(
       } else if (idx === 1) {
         const mod = await import('./AbyssalJellyfishWorld');
         if (disposed || isCancelled?.()) return false;
-        created = await mod.buildAbyssalJellyfishWorld(shared, isMobile, onProgress, () => disposed || Boolean(isCancelled?.()));
+        emitMonotonic({ percent: 24, current: 0, total: 100, phase: 'geometry' });
+        await yieldToPaint();
+        if (disposed || isCancelled?.()) return false;
+        created = await mod.buildAbyssalJellyfishWorld(
+          shared,
+          isMobile,
+          mappedGeometryProgress,
+          () => disposed || Boolean(isCancelled?.())
+        );
       } else if (idx === 2) {
-        created = await buildWorld04ChromaticEcho(shared, isMobile, onProgress, () => disposed || Boolean(isCancelled?.()));
+        emitMonotonic({ percent: 24, current: 0, total: 100, phase: 'geometry' });
+        await yieldToPaint();
+        if (disposed || isCancelled?.()) return false;
+        created = await buildWorld04ChromaticEcho(
+          shared,
+          isMobile,
+          mappedGeometryProgress,
+          () => disposed || Boolean(isCancelled?.())
+        );
       } else if (idx === 3) {
         const mod = await import('./BioSculptureWorld');
+        if (disposed || isCancelled?.()) return false;
+        emitMonotonic({ percent: 24, current: 0, total: 100, phase: 'geometry' });
+        await yieldToPaint();
         if (disposed || isCancelled?.()) return false;
         bioWorld = await mod.createBioSculptureWorld(
           isMobile,
           isWebGPU,
           bioSoundHooks,
-          onProgress,
+          mappedGeometryProgress,
           () => disposed || Boolean(isCancelled?.())
         );
         created = {
@@ -465,17 +505,40 @@ export function createLivingWorlds(
       } else if (idx === 4) {
         const mod = await import('./FragmentsRidgeWorld');
         if (disposed || isCancelled?.()) return false;
-        created = await mod.buildFragmentsRidgeWorld(shared, isMobile, onProgress, () => disposed || Boolean(isCancelled?.()));
+        emitMonotonic({ percent: 24, current: 0, total: 100, phase: 'geometry' });
+        await yieldToPaint();
+        if (disposed || isCancelled?.()) return false;
+        created = await mod.buildFragmentsRidgeWorld(
+          shared,
+          isMobile,
+          mappedGeometryProgress,
+          () => disposed || Boolean(isCancelled?.())
+        );
       } else {
         const mod = await import('./ConnectMercuryWorld');
         if (disposed || isCancelled?.()) return false;
-        created = await mod.buildConnectMercuryWorld(shared, isMobile, onProgress, () => disposed || Boolean(isCancelled?.()));
+        emitMonotonic({ percent: 24, current: 0, total: 100, phase: 'geometry' });
+        await yieldToPaint();
+        if (disposed || isCancelled?.()) return false;
+        created = await mod.buildConnectMercuryWorld(
+          shared,
+          isMobile,
+          mappedGeometryProgress,
+          () => disposed || Boolean(isCancelled?.())
+        );
       }
 
       if (disposed || isCancelled?.()) {
         created.disposables.forEach((d) => d.dispose());
         return false;
       }
+
+      emitMonotonic({
+        percent: 78,
+        current: created.elementCount,
+        total: created.elementCount,
+        phase: 'geometry',
+      });
 
       created.setQuality?.(overclockMode);
       worlds[idx] = created;

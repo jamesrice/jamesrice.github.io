@@ -1,11 +1,13 @@
 import {
   Eye,
   EyeOff,
+  Volume1,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AmbientAudioEngine } from './audio/ambientAudio';
+import { AmbientAudioEngine, type SoundMode } from './audio/ambientAudio';
 import { ChapterTransitionStage } from './components/ChapterTransitionStage';
 import { ChapterView } from './components/ChapterView';
 import { HologramPreviewProxy } from './components/HologramPreviewProxy';
@@ -59,22 +61,25 @@ export function App() {
   const [inspectMode, setInspectMode] = useState<boolean>(() =>
     new URLSearchParams(window.location.search).has('inspect')
   );
-  // Ghost mode is site-wide default; Overclock is strictly unlocked inside Inspect Mode!
+  // Global quality tier: Ghost (lean 60fps default across devices) vs Overclock (full Retina, HDR Bloom & 100% density)
   const [rigOverclock, setRigOverclock] = useState<boolean>(() => {
     const p = new URLSearchParams(window.location.search);
-    return p.has('inspect') && p.has('overclock');
+    if (p.has('overclock')) return true;
+    if (p.has('ghost')) return false;
+    try {
+      return window.localStorage.getItem('backlands_rig_mode') === 'overclock';
+    } catch {
+      return false;
+    }
   });
-  const [opticsEnabled, setOpticsEnabled] = useState<boolean>(true);
   const textReadyRef = useRef<boolean>(false);
   const chapterIndexRef = useRef<number>(chapterIndex);
   const inspectModeRef = useRef<boolean>(inspectMode);
   const rigOverclockRef = useRef<boolean>(rigOverclock);
-  const opticsEnabledRef = useRef<boolean>(opticsEnabled);
   chapterIndexRef.current = chapterIndex;
   inspectModeRef.current = inspectMode;
   rigOverclockRef.current = rigOverclock;
-  opticsEnabledRef.current = opticsEnabled;
-  const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
+  const [soundMode, setSoundMode] = useState<SoundMode>('off');
   const [dragOverMedia, setDragOverMedia] = useState<boolean>(false);
   const [activePdf, setActivePdf] = useState<FragmentEntry | null>(() =>
     new URLSearchParams(window.location.search).has('miniPdf') ? UNLOCK_MINI_FRAGMENT : null
@@ -157,6 +162,7 @@ export function App() {
                   prev.worldReady === t.worldReady &&
                   prev.splatCount === t.splatCount &&
                   prev.buildProgress.percent === t.buildProgress.percent &&
+                  prev.buildProgress.current === t.buildProgress.current &&
                   prev.buildProgress.phase === t.buildProgress.phase
                     ? prev
                     : t
@@ -185,8 +191,8 @@ export function App() {
             return;
           }
           stageCtrlRef.current = ctrl;
-          ctrl.setRigMode(inspectModeRef.current && rigOverclockRef.current);
-          ctrl.setOpticsEnabled(opticsEnabledRef.current);
+          ctrl.setRigMode(rigOverclockRef.current);
+          ctrl.setOpticsEnabled(false);
           ctrl.setChapter(chapterIndexRef.current);
           if (inspectModeRef.current) {
             ctrl.setInspectMode(true);
@@ -216,21 +222,19 @@ export function App() {
     };
   }, []);
 
-  // Sync inspect mode, rig effort (Ghost default / Inspect-only Overclock), and macro Optics (DoF)
+  // Sync inspect mode and global Ghost/Overclock rig mode
   useEffect(() => {
-    if (!inspectMode) {
-      setRigOverclock(false);
-    }
     stageCtrlRef.current?.setInspectMode(inspectMode);
   }, [inspectMode]);
 
   useEffect(() => {
-    stageCtrlRef.current?.setRigMode(inspectMode && rigOverclock);
-  }, [inspectMode, rigOverclock]);
-
-  useEffect(() => {
-    stageCtrlRef.current?.setOpticsEnabled(opticsEnabled);
-  }, [opticsEnabled]);
+    stageCtrlRef.current?.setRigMode(rigOverclock);
+    try {
+      window.localStorage.setItem('backlands_rig_mode', rigOverclock ? 'overclock' : 'ghost');
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [rigOverclock]);
 
   // Keyboard navigation (Arrows, 1–6, I for inspect, Esc closes mini PDF viewer or inspect mode)
   useEffect(() => {
@@ -265,9 +269,6 @@ export function App() {
       } else if (e.key.toLowerCase() === 'i') {
         e.preventDefault();
         setInspectMode((v) => !v);
-      } else if (e.key.toLowerCase() === 'f' && inspectMode) {
-        e.preventDefault();
-        setOpticsEnabled((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -334,11 +335,26 @@ export function App() {
     [chapterIndex, showToast]
   );
 
-  const handleToggleAudio = () => {
-    const next = audioRef.current?.toggle() ?? false;
-    setAudioEnabled(next);
-    showToast(next ? 'Sound enabled' : 'Sound muted');
-  };
+  const handleCycleAudio = useCallback(() => {
+    const next = audioRef.current?.cycleMode() ?? 'off';
+    setSoundMode(next);
+    showToast(
+      next === 'on' ? 'Sound On · 100%' : next === 'quarter' ? 'Sound · 25% Volume' : 'Sound Muted'
+    );
+  }, [showToast]);
+
+  const handleToggleRigMode = useCallback(() => {
+    audioRef.current?.playClick();
+    setRigOverclock((prev) => {
+      const next = !prev;
+      showToast(
+        next
+          ? 'Overclock — Full Retina, HDR Bloom & 100% Detail'
+          : 'Ghost — Fast Low-Overhead Mode'
+      );
+      return next;
+    });
+  }, [showToast]);
 
   const currentChapter = CHAPTERS[chapterIndex];
   const isLabChapter = currentChapter.id === 'lab';
@@ -458,18 +474,62 @@ export function App() {
             <button
               type="button"
               data-ui-interactive="true"
-              onClick={handleToggleAudio}
-              aria-pressed={audioEnabled}
-              aria-label={audioEnabled ? 'Mute sound' : 'Enable sound'}
-              title={audioEnabled ? 'Sound On' : 'Sound Muted'}
-              className={`inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-full transition-colors cursor-pointer border-0 ${
-                audioEnabled
-                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+              onClick={handleToggleRigMode}
+              aria-pressed={rigOverclock}
+              aria-label={
+                rigOverclock
+                  ? 'Overclock mode active — switch to Ghost fast mode'
+                  : 'Ghost fast mode active — switch to Overclock high detail'
+              }
+              title={
+                rigOverclock
+                  ? 'Overclock (High Detail) — click for Ghost fast mode'
+                  : 'Ghost (Fast) — click for Overclock full detail'
+              }
+              className={`inline-flex items-center justify-center gap-1.5 min-w-9 min-h-9 sm:min-w-0 sm:min-h-0 sm:px-2.5 sm:py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border-0 ${
+                rigOverclock
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
                   : 'bg-transparent text-[var(--ink)]/80 hover:text-[var(--ink)]'
               }`}
             >
-              {audioEnabled ? (
+              <Zap className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{rigOverclock ? 'Overclock' : 'Ghost'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-ui-interactive="true"
+              onClick={handleCycleAudio}
+              aria-pressed={soundMode !== 'off'}
+              aria-label={
+                soundMode === 'on'
+                  ? 'Sound 100% — switch to 25% volume'
+                  : soundMode === 'quarter'
+                    ? 'Sound 25% — mute sound'
+                    : 'Sound muted — enable 100%'
+              }
+              title={
+                soundMode === 'on'
+                  ? 'Sound On (100%) — click for 25%'
+                  : soundMode === 'quarter'
+                    ? 'Sound 25% — click to mute'
+                    : 'Sound Off — click for 100%'
+              }
+              className={`inline-flex items-center justify-center gap-1 h-9 sm:h-8 rounded-full transition-all cursor-pointer ${
+                soundMode === 'on'
+                  ? 'w-9 sm:w-8 bg-[var(--accent)] text-[var(--accent-ink)] border-0'
+                  : soundMode === 'quarter'
+                    ? 'px-2.5 bg-[var(--accent)]/18 text-[var(--accent)] border border-[var(--accent)]/60'
+                    : 'w-9 sm:w-8 bg-transparent text-[var(--ink)]/80 hover:text-[var(--ink)] border-0'
+              }`}
+            >
+              {soundMode === 'on' ? (
                 <Volume2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              ) : soundMode === 'quarter' ? (
+                <>
+                  <Volume1 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                  <span className="font-mono-nums text-[10px] font-bold leading-none">25%</span>
+                </>
               ) : (
                 <VolumeX className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
               )}
@@ -583,70 +643,6 @@ export function App() {
               Release to sculpt your image into a live interactive 3DGS cloud on this stage.
             </p>
           </div>
-        </div>
-      )}
-
-      {/* Whisper-quiet Cyberpunk Inspector Controls (visible strictly in Inspect Mode — fixed 1.0x tempo, no speed menu) */}
-      {inspectMode && (
-        <div
-          data-ui-interactive="true"
-          className="fixed bottom-20 sm:bottom-7 right-4 sm:right-10 z-30 flex items-center gap-2 pointer-events-auto"
-        >
-          <div
-            role="group"
-            aria-label="Render rig effort"
-            className="bk-glass inline-flex items-center gap-0.5 p-1 rounded-full"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                audioRef.current?.playClick();
-                setRigOverclock(false);
-              }}
-              aria-pressed={!rigOverclock}
-              title="Ghost — lean low-overhead deck trace"
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border-0 cursor-pointer transition-colors ${
-                !rigOverclock
-                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
-                  : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Ghost
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                audioRef.current?.playClick();
-                setRigOverclock(true);
-              }}
-              aria-pressed={rigOverclock}
-              title="Overclock — full Retina optics & max specimen fidelity"
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border-0 cursor-pointer transition-colors ${
-                rigOverclock
-                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
-                  : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Overclock
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              audioRef.current?.playClick();
-              setOpticsEnabled((v) => !v);
-            }}
-            aria-pressed={opticsEnabled}
-            title="Toggle Macro Bokeh Optics (F)"
-            className={`bk-glass px-3 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
-              opticsEnabled
-                ? '!bg-[var(--accent)] !text-[var(--accent-ink)] font-bold border-0'
-                : 'text-[var(--muted)] hover:text-[var(--ink)]'
-            }`}
-          >
-            Optics
-          </button>
         </div>
       )}
 

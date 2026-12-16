@@ -521,8 +521,8 @@ export async function buildConnectMercuryWorld(
     elementCount: totalCount,
     disposables,
     setQuality(overclock: boolean) {
-      spikeInst.instanceCount = overclock ? MAX_SPIKES : Math.round(MAX_SPIKES * 0.45);
-      microInst.instanceCount = overclock ? MAX_SPARKS : Math.round(MAX_SPARKS * 0.45);
+      spikeInst.instanceCount = overclock ? MAX_SPIKES : Math.round(MAX_SPIKES * 0.32);
+      microInst.instanceCount = overclock ? MAX_SPARKS : Math.round(MAX_SPARKS * 0.32);
     },
     tick(time: number) {
       // Gently counter-precess the chrome Möbius halo

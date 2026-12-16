@@ -2597,7 +2597,7 @@ export async function createBioSculptureWorld(
 
   const setQuality = (overclock: boolean) => {
     targetOverclock = overclock ? 1.0 : 0.0;
-    const targetFur = overclock ? furCount : Math.round(furCount * 0.42);
+    const targetFur = overclock ? furCount : Math.round(furCount * 0.30);
     if (isWebGPU) {
       furMesh.count = targetFur;
     } else if (fallbackInstGeo) {
