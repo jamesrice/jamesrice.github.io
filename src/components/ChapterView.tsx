@@ -206,7 +206,9 @@ export function ChapterView({
         <p className="mt-4 sm:mt-5 mb-0 text-[clamp(1rem,1.3vw,1.16rem)] font-medium leading-[1.56] text-[var(--ink)]/92 max-w-[46ch] [text-wrap:pretty] drop-shadow-[0_2px_14px_rgba(0,0,0,0.75)]">
           A story cowboy with data punk machinations. Lifelong builder fighting against an
           apologetically weak future since 1994. CEO of Fiction Tribe, a frontier creative studio,
-          and investor &amp; commercial strategist across innovative ventures.
+          and investor &amp; commercial strategist across innovative ventures. Seasoned by every
+          major economic and technological shift of the last three decades, pairing trusted judgment
+          with frontier AI fluency.
         </p>
 
         <div className="mt-5 sm:mt-6 flex items-center">
